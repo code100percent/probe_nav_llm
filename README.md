@@ -134,23 +134,12 @@ a vision-language model and predicting corrective offsets — that's a
 natural next milestone once this rule-based/LLM-text version is working
 end-to-end.
 
-## 7. Where to extend toward real hardware
-
-- Replace the linear-interpolation step in `probe_controller_node.py` with
-  a MoveIt2 action client / Cartesian planner call to drive a real
-  manipulator.
-- Replace the OpenCV phantom rendering with a real or simulated B-mode
-  ultrasound feed (e.g. a Gazebo plugin or recorded clips) on `/probe/view`.
-- Add force/contact feedback topics and a safety supervisor node that can
-  halt motion — required before any contact with tissue, real or simulated
-  with haptics.
-
-**Note:** this is a simulation-only research/portfolio prototype. It has no
-contact-force sensing, collision checking, or clinical safety
-certification, and should not be adapted to drive a robot in contact with
-a real patient without a great deal of additional safety engineering and
-regulatory review.
-
+## 7. Further goals for this project:
+1. using moveit lib and a simulating robotic arm representing actually robot in gazebo
+2. code responsible for pressure senstivity of the probe.
+3. adding movement constraints for patient safety.
+4. implementing on harware (this can be 3d printed prototype setup or may be real one if get appointed as jrf at iit mandi).
+   
 ## 8. Repo layout
 
 ```
