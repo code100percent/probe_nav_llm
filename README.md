@@ -38,12 +38,8 @@ Results:
 
 ## 1. Prerequisites
 
-- Ubuntu 22.04 + ROS2 Humble (or any ROS2 distro with `rclpy`, `tf2_ros`,
-  `cv_bridge`, `visualization_msgs`)
-- Python packages: `pyyaml`, `opencv-python` (usually already present via
-  `python3-opencv` on a ROS2 install)
-- (Optional, for the LLM parser variant) `pip install anthropic` and an
-  `ANTHROPIC_API_KEY` environment variable
+- Ubuntu 22.04 + ROS2 Humble
+- (Optional, for the LLM parser variant) `pip install gemini`
 
 ## 2. Get the package into a workspace
 
