@@ -32,6 +32,10 @@ Results:
 <img width="1920" height="1080" alt="Screenshot from 2026-06-20 23-08-42" src="https://github.com/user-attachments/assets/c03967d4-8302-4a19-96e5-7bf47a9d5e37" />
 
 
+[Screencast from 06-20-2026 11:07:27 PM.webm](https://github.com/user-attachments/assets/b57cdc72-fb8d-4d1d-b853-ef878d8162e5)
+
+
+
 ## 1. Prerequisites
 
 - Ubuntu 22.04 + ROS2 Humble (or any ROS2 distro with `rclpy`, `tf2_ros`,
