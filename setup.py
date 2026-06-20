@@ -1,0 +1,34 @@
+import os
+from glob import glob
+from setuptools import setup
+
+package_name = 'probe_nav_llm'
+
+setup(
+    name=package_name,
+    version='0.1.0',
+    packages=[package_name],
+    data_files=[
+        ('share/ament_index/resource_index/packages',
+            ['resource/' + package_name]),
+        ('share/' + package_name, ['package.xml']),
+        (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
+        (os.path.join('share', package_name, 'config'), glob('config/*')),
+    ],
+    install_requires=['setuptools', 'pyyaml'],
+    zip_safe=True,
+    maintainer='you',
+    maintainer_email='you@example.com',
+    description='Language-guided autonomous probe navigation simulation (ROS2)',
+    license='MIT',
+    tests_require=['pytest'],
+    entry_points={
+        'console_scripts': [
+            'language_parser_node = probe_nav_llm.language_parser_node:main',
+            'llm_language_parser_node = probe_nav_llm.llm_language_parser_node:main',
+            'probe_controller_node = probe_nav_llm.probe_controller_node:main',
+            'trajectory_visualizer_node = probe_nav_llm.trajectory_visualizer_node:main',
+            'send_command = probe_nav_llm.send_command:main',
+        ],
+    },
+)

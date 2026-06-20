@@ -1,0 +1,36 @@
+# Named scan regions on the simulated torso phantom.
+# Coordinates are in meters, relative to the `torso_link` frame origin.
+# x: anterior(+)/posterior(-) depth, y: left(+)/right(-)... here we use
+#    y: patient-right(+) / patient-left(-), z: superior(+)/inferior(-)
+regions:
+  home:
+    x: 0.00
+    y: 0.00
+    z: 0.15
+  abdomen:
+    x: 0.05
+    y: 0.00
+    z: 0.05
+  liver:
+    x: 0.10
+    y: 0.08
+    z: 0.05
+  right_kidney:
+    x: 0.05
+    y: 0.15
+    z: 0.03
+  left_kidney:
+    x: 0.05
+    y: -0.15
+    z: 0.03
+  heart:
+    x: 0.15
+    y: -0.05
+    z: 0.08
+  bladder:
+    x: -0.10
+    y: 0.00
+    z: 0.02
+
+# Default offset (meters) applied per modifier word, e.g. "slightly left"
+step: 0.02
