@@ -10,7 +10,7 @@ motion, with live visualization in RViz2 and OpenCV.
         ▼
 ┌────────────────────┐      /probe/target_pose (PoseStamped)
 │ language_parser_    │ ───────────────────────────────────┐
-│ node                │                                     │
+│ node                │                                    │
 └────────────────────┘                                     ▼
                                                 ┌────────────────────┐
                                                 │ probe_controller_  │
@@ -27,6 +27,10 @@ motion, with live visualization in RViz2 and OpenCV.
                                                    │ /probe/trajectory_marker (RViz)
                                                    │ /probe/view (OpenCV image)
 ```
+Results:
+
+<img width="1920" height="1080" alt="Screenshot from 2026-06-20 23-08-42" src="https://github.com/user-attachments/assets/c03967d4-8302-4a19-96e5-7bf47a9d5e37" />
+
 
 ## 1. Prerequisites
 
@@ -105,7 +109,7 @@ Add more regions by editing the YAML — no code changes needed.
 
 ## 6. Optional: LLM-backed parsing (the VLA exploration piece)
 
-`llm_language_parser_node.py` swaps the rule-based parser for a Claude API
+`llm_language_parser_node.py` swaps the rule-based parser for a Gemini API
 call that interprets more compositional/flexible phrasing (e.g. "angle
 toward the patient's left side and press in a touch more") into the same
 structured `{region, dx, dy, dz}` action, which then drives the identical
@@ -114,8 +118,8 @@ decoupled from the action layer, which is the core idea behind
 Vision-Language-Action models applied to robotic ultrasonography.
 
 ```bash
-export ANTHROPIC_API_KEY=your_key_here
-pip install anthropic
+export GOOGLE_API_KEY=your_key_here
+pip install google-generativeai
 ros2 launch probe_nav_llm probe_nav.launch.py use_llm_parser:=true
 ```
 
