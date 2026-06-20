@@ -13,16 +13,16 @@ motion, with live visualization in RViz2 and OpenCV.
 │ node                │                                     │
 └────────────────────┘                                     ▼
                                                 ┌────────────────────┐
-                                                │ probe_controller_   │
-                                                │ node                 │
+                                                │ probe_controller_  │
+                                                │ node               │
                                                 └────────────────────┘
                                                    │ /probe/current_pose
                                                    │ TF: torso_link→probe_link
                                                    │ /probe/marker
                                                    ▼
                                                 ┌────────────────────┐
-                                                │ trajectory_         │
-                                                │ visualizer_node      │
+                                                │ trajectory_        │
+                                                │ visualizer_node    │
                                                 └────────────────────┘
                                                    │ /probe/trajectory_marker (RViz)
                                                    │ /probe/view (OpenCV image)
