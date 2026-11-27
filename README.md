@@ -29,6 +29,8 @@ motion, with live visualization in RViz2 and OpenCV.
 ```
 Results:
 
+
+![alt text](image.png)
 <img width="1920" height="1080" alt="Screenshot from 2026-06-20 23-08-42" src="https://github.com/user-attachments/assets/c03967d4-8302-4a19-96e5-7bf47a9d5e37" />
 
 
