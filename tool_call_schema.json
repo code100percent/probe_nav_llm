@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ProbeToolCall",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["action", "region"],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": ["move_to_region", "nudge", "go_home", "stop"],
+      "description": "What kind of command this is. 'move_to_region' targets a named anatomical region. 'nudge' applies a relative offset to the current pose. 'go_home' returns to the home pose. 'stop' halts motion."
+    },
+    "region": {
+      "type": "string",
+      "enum": ["home", "abdomen", "liver", "right_kidney", "left_kidney", "heart", "bladder"],
+      "description": "Must match a key in regions.yaml. For 'nudge'/'stop', still required — pass the current/last known region."
+    },
+    "dx": {
+      "type": "number",
+      "minimum": -0.05,
+      "maximum": 0.05,
+      "description": "Relative offset in meters, robot base frame, x-axis. Clinically safe single-command displacement."
+    },
+    "dy": {
+      "type": "number",
+      "minimum": -0.05,
+      "maximum": 0.05
+    },
+    "dz": {
+      "type": "number",
+      "minimum": -0.02,
+      "maximum": 0.02,
+      "description": "Depth/press axis — tighter bound than lateral axes since this is the contact-force-relevant direction."
+    },
+    "pressure": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "description": "Normalized probe contact pressure, 0 = no contact, 1 = max clinically safe pressure. Optional — defaults to a safe preset if omitted."
+    },
+    "speed": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 0.2,
+      "description": "Max Cartesian speed in m/s for this motion segment."
+    },
+    "rationale": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Optional short natural-language justification. Not used for control, only logging/audit."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "action": { "const": "nudge" } } },
+      "then": {
+        "anyOf": [
+          { "required": ["dx"] },
+          { "required": ["dy"] },
+          { "required": ["dz"] }
+        ]
+      }
+    }
+  ]
+}

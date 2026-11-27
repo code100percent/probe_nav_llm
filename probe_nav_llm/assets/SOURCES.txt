@@ -1,0 +1,18 @@
+patient.npz contains the body surface from MakeHuman hm08, triangulated and
+registered to torso_link in metres. Helper geometry is excluded.
+Source: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+
+ur5.npz contains the seven nominal UR5 collision STL meshes from ur_description,
+deduplicated and expressed in the joint frames using the URDF mesh offsets.
+Source: https://github.com/UniversalRobots/Universal_Robots_ROS2_Description
+The accompanying UR-LICENSE reproduces the source package license.
+The bundled patient mesh is posed supine with both arms beside the trunk,
+using shoulder, elbow, wrist and hand landmarks from the hm08 helper geometry.
+
+male.npz is a distinct hm08 body using the MakeHuman young adult male morph,
+registered to the stretcher and posed with the arms beside the torso.
+Morph: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/caucasian-male-young.target
+CC0 1.0. Original copyright (C) 2014 Manuel Bastioni, transferred to the
+MakeHuman copyright holders listed above.

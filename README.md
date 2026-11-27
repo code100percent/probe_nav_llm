@@ -36,6 +36,101 @@ Results:
 
 
 
+## Autonomous arm scanning in SOFA
+
+The SOFA launch runs the rule-based parser and a six-axis Universal Robots UR5
+on a bedside table beside a wheeled stretcher. The supine MakeHuman patient rests with both arms alongside the torso. A 100 mm ultrasound transducer is
+mounted on the wrist flange. Each named region starts a 30 × 20 mm three-pass
+raster. The planner intersects rays with the anterior skin triangles and follows
+their contour with a fixed probe attitude. The arm retracts before moving to a
+new region. The region's Y and Z set the raster centre, and skin height sets
+scan depth. The home target parks the probe above the body.
+
+From the built workspace, start the scene and send a command in one terminal:
+
+```bash
+./src/probe_nav_llm/run_scan.sh "scan the left kidney"
+```
+
+With no arguments, the script sends “scan the liver”. Close SOFA or press Ctrl+C
+to end the session.
+
+On this workstation, run the following from the workspace root (ROS 2 Jazzy,
+SOFA 25.12 with SofaPython3, Linux, and a graphical desktop):
+
+```bash
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select probe_nav_llm
+source install/local_setup.bash
+export SOFA_ROOT="$HOME/dev/robotic_arms_ws/src/sofa_liver_biopsy/.sofa/SOFA_v25.12.00_Linux"
+ros2 launch probe_nav_llm sofa_scan.launch.py run_sofa:="$SOFA_ROOT/bin/runSofa"
+```
+
+Available patient bodies
+
+| Launch value | Patient model |
+| --- | --- |
+| `male` (default) | Adult male MakeHuman body |
+| `original` | Original MakeHuman patient |
+
+Append `body:=original` to the launch command to select the original patient.
+The skin mesh, mattress, blanket, scan trajectory and contact estimates all
+use the selected body.
+
+On another machine, point `SOFA_ROOT` to the SOFA installation. Its
+SofaPython3 interpreter needs NumPy and access to the installed
+`probe_nav_llm` Python package. The ROS bridge and SOFA run in separate
+processes and exchange targets and measured kinematic poses over a local socket.
+
+In another terminal with ROS and the workspace sourced:
+
+```bash
+ros2 run probe_nav_llm send_command "scan the liver"
+ros2 run rqt_image_view rqt_image_view /probe/bmode
+```
+
+Open the image viewer before sending a command to watch the full acquisition.
+The arm publishes six UR5 joint angles (rad) on `/joint_states`,
+the tip pose on `/probe/current_pose`, and normal force (N) on
+`/probe/contact_force`. Listen to `/probe/feedback` for completion. B-mode
+frames are published only in contact. They sample a seeded 3D speckle texture
+with two ellipsoidal inclusions and depth attenuation. The phantom uses a
+linear spring approximation (1 N/mm, 2 mm commanded indentation). This demo
+uses prescribed kinematics, synthetic images, and a static human skin surface.
+It does not model acoustic propagation or arm dynamics.
+
+### Learned scan policy
+
+The default `policy:=learned` selects the order and direction of three contact
+sweeps for each region. Its observations are the completed rows and the nearest
+row endpoint to the probe. Region coordinates come from the language parser.
+Skin geometry, probe attitude, contact depth, retraction and UR5 inverse
+kinematics are supplied by the simulator. B-mode images are outputs of a scan.
+Use `policy:=raster` for the original fixed-order expert.
+
+The bundled NumPy checkpoint was trained on CPU. Behavior cloning estimates
+categorical action probabilities from expert raster traces, which initialize
+a tabular Q-learning policy. Each action sweeps an unvisited row. The episodic
+reward gives five points per row and subtracts the approach, transfer and sweep
+length in centimetres. Training uses a lightweight environment derived from the
+two patient meshes. The checkpoint is loaded by the SOFA scene at launch.
+
+To reproduce training, run this from the workspace root after sourcing ROS:
+
+```bash
+cd src/probe_nav_llm
+python3 -m probe_nav_llm.train_scan --regions config/regions.yaml \
+  --output probe_nav_llm/assets/scan_policy.npz --seed 42 --episodes 40000
+cd ../..
+colcon build --packages-select probe_nav_llm
+```
+
+With seed 42, training used 96 region/body/start cases. On 60 fresh cases
+from the same six regions and two meshes, mean approach plus surface travel
+was 225.9 mm for cloning and 208.6 mm after Q-learning. The metric excludes
+vertical lowering and retraction. Coverage of all three rows is enforced by
+the available actions.
+
 ## 1. Prerequisites
 
 - Ubuntu 22.04 + ROS2 Humble

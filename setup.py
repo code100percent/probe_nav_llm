@@ -8,15 +8,17 @@ setup(
     name=package_name,
     version='0.1.0',
     packages=[package_name],
+    package_data={package_name: ['assets/*']},
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
+        (os.path.join('share', package_name, 'scenes'), glob('scenes/*.py')),
         (os.path.join('share', package_name, 'config'), glob('config/*')),
     ],
     install_requires=['setuptools', 'pyyaml'],
-    zip_safe=True,
+    zip_safe=False,
     maintainer='you',
     maintainer_email='you@example.com',
     description='Language-guided autonomous probe navigation simulation (ROS2)',
@@ -24,6 +26,7 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'sofa_bridge = probe_nav_llm.sofa_bridge:main',
             'language_parser_node = probe_nav_llm.language_parser_node:main',
             'llm_language_parser_node = probe_nav_llm.llm_language_parser_node:main',
             'probe_controller_node = probe_nav_llm.probe_controller_node:main',
