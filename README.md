@@ -28,6 +28,8 @@ the configured Google Gemini API.
   Jazzy; set `ROS_DISTRO` if using another installed distribution).
 - `colcon` and `rosdep` for building and installing ROS dependencies.
 - A graphical desktop and RViz2 for visualization.
+- `probe_nav_interfaces`, including the `ScanRegion` action used by SOFA scan
+  goals. It must be built in the same ROS workspace.
 - **For SOFA scans:** SOFA with the `SofaPython3` plugin enabled, and its
   `runSofa` executable available. The included scene uses Python packages
   including NumPy; the ROS package also uses NumPy and SciPy.
@@ -92,10 +94,11 @@ ros2 topic echo /probe/feedback
 
 ## Run the SOFA bedside scan
 
-From the workspace root, start the simulation in one terminal:
+Set `SOFA_ROOT` or `RUN_SOFA` to locate the SOFA executable. From the
+workspace root, start the simulation in one terminal:
 
 ```bash
-./src/probe_nav_llm/run_sim.sh
+./src/probe_nav_llm/run_sim.sh rviz:=true
 ```
 
 Leave it running. To start the showcase, use a second terminal in the workspace root:
@@ -134,6 +137,8 @@ The SOFA launch accepts these arguments:
 | `body` | `male`, `original` | `male` | Selects the bundled patient surface. |
 | `policy` | `learned`, `raster` | `learned` | Chooses the learned sweep order or fixed raster order. |
 | `run_sofa` | Executable name or path | `runSofa` | SOFA executable to start. |
+| `rviz` | `true`, `false` | `false` | Starts RViz with the SOFA visualization. |
+| `rviz_view` | `sofa_scan`, `point_cloud` | `sofa_scan` | Selects the standard RViz layout or RGB-D point-cloud layout. |
 
 For example, select the original patient and the fixed raster policy:
 
@@ -141,6 +146,23 @@ For example, select the original patient and the fixed raster policy:
 ros2 launch probe_nav_llm sofa_scan.launch.py \
   body:=original policy:=raster run_sofa:="$SOFA_ROOT/bin/runSofa"
 ```
+
+### Scan actions
+
+The SOFA bridge provides the `/probe/scan` action. Region goals use the
+underscore keys `abdomen`, `liver`, `right_kidney`, `left_kidney`, `heart`,
+and `bladder`:
+
+```bash
+ros2 action send_goal /probe/scan probe_nav_interfaces/action/ScanRegion \
+  "{region: liver}" --feedback
+```
+
+The action reports the motion phase and fraction of planned waypoints
+completed. Ctrl+C in the action client requests cancellation. The arm stops
+the active sweep and retracts before reporting cancellation. Only one action
+can own the arm at a time; topic commands sent while an action is active are
+rejected. Topic commands can be used again after the action finishes.
 
 ### SOFA simulation notes
 
@@ -209,6 +231,13 @@ input.
 | `/joint_states` | `sensor_msgs/JointState` | Simulated UR5 joint angles (SOFA mode). |
 | `/probe/contact_force` | `std_msgs/Float32` | Estimated contact force (SOFA mode). |
 | `/probe/bmode` | `sensor_msgs/Image` | Synthetic B-mode frames during contact (SOFA mode). |
+| `/probe/scan` | `probe_nav_interfaces/action/ScanRegion` | Region-based scan action (SOFA mode). |
+| `/probe/arm_markers` | `visualization_msgs/MarkerArray` | UR5 links and probe markers (SOFA mode). |
+| `/depth_camera/image_raw` | `sensor_msgs/Image` | Registered float depth image (SOFA mode). |
+| `/depth_camera/camera_info` | `sensor_msgs/CameraInfo` | Depth and RGB camera calibration. |
+| `/depth_camera/points` | `sensor_msgs/PointCloud2` | Registered RGB-D point cloud (SOFA mode). |
+| `/rgb_camera/image_raw` | `sensor_msgs/Image` | Synthetic aligned RGB image (SOFA mode). |
+| `/tf`, `/tf_static` | `tf2_msgs/TFMessage` | UR5, probe, and depth-camera transforms. |
 
 ## Train the scan policy
 
@@ -242,6 +271,7 @@ probe_nav_llm/assets/   Patient meshes, UR5 data, and policy checkpoint
 scenes/                 SOFA scene
 test/                   Scan-planner tests
 run_scan.sh             Sequential scan showcase
+run_sim.sh              SOFA simulation launcher
 ```
 
 The bundled patient meshes and robot geometry retain their source and license
@@ -264,30 +294,56 @@ is not a medical device and is not intended for diagnosis, treatment, or use
 on people. The simulations and synthetic images do not establish clinical
 safety or performance.
 
-## SOFA scan action, RViz and bag playback
+## RViz and bag playback
 
-Build with `colcon build --packages-up-to probe_nav_llm` from the workspace and
-source `install/setup.bash`. Start the simulation with `./src/probe_nav_llm/run_sim.sh rviz:=true`.
-RViz opens maximized on X11 and fullscreen on Wayland-only displays and uses the Z-up `ur5_base` fixed frame and displays the UR5 meshes, the
-transducer and the latest B-mode image. TF follows the SOFA joint samples from
-`ur5_base` through the shoulder and wrist to `probe_link`. The fixed camera transform runs directly from `ur5_base` to `depth_camera_optical_frame`.
-
-Send one of the six region keys (for example `left_kidney`) from another sourced terminal:
+Build and source the workspace before starting the simulation:
 
 ```bash
-ros2 action send_goal /probe/scan probe_nav_interfaces/action/ScanRegion "{region: liver}" --feedback
+cd ~/ros2_ws
+colcon build --packages-up-to probe_nav_llm
+source install/setup.bash
+./src/probe_nav_llm/run_sim.sh rviz:=true
 ```
 
-Feedback reports the motion phase and fraction of planned waypoints completed.
-Ctrl+C in the action client requests cancellation. The arm stops its current
-sweep and retracts before reporting cancellation. An active action owns the
-arm until it finishes. The topic-based showcase can run between actions.
+RViz opens maximized on X11 and fullscreen on Wayland-only displays. It uses
+the Z-up `ur5_base` fixed frame and displays the UR5 meshes, transducer, probe
+trajectory, synthetic B-mode image, RGB image, depth image, and optional
+RGB-D point cloud. TF follows the SOFA joint samples from `ur5_base` to
+`probe_link`. A fixed transform connects `ur5_base` to
+`depth_camera_optical_frame`.
+
+Choose a layout at launch time with `rviz_view:=sofa_scan` (the default) or
+`rviz_view:=point_cloud`:
+
+```bash
+./src/probe_nav_llm/run_sim.sh rviz:=true rviz_view:=point_cloud
+```
+
+RViz starts in the **Overhead pan** view. Middle-drag in the 3D viewport to
+pan, scroll to zoom, or select **Bedside orbit** in the Views panel for an
+angled view. The grid spacing is 10 cm.
+
+The **Right-side RGB camera** panel displays synthetic scene color on
+`/rgb_camera/image_raw` (`rgb8`). The right-side depth camera publishes
+registered `/depth_camera/image_raw` and `/depth_camera/camera_info` in
+`depth_camera_optical_frame` at up to 5 Hz. Each 160 × 120 float image gives
+optical-axis depth in meters, with `NaN` for empty pixels.
+
+The default RViz layout includes **RGB-D point cloud** alongside the arm,
+grid, RGB, depth, and B-mode displays. Check it in **Displays** to overlay
+camera points from `/depth_camera/points`; uncheck it to hide the overlay.
+
+### Record a scan
 
 Start recording before sending a scan. Stop the recorder with Ctrl+C afterward:
 
 ```bash
 ros2 bag record -o liver_scan --topics /depth_camera/points /tf /tf_static /rgb_camera/image_raw /depth_camera/image_raw /depth_camera/camera_info /joint_states /probe/arm_markers /probe/current_pose /probe/contact_force /probe/bmode /probe/feedback /probe/scan/_action/feedback /probe/scan/_action/status --include-hidden-topics
 ```
+
+Marker descriptions repeat once per second so recordings can start mid-session.
+
+### Play back a recording
 
 For offline playback, close the live simulator and start RViz in one terminal.
 Play the recorded telemetry in another terminal with the same workspace sourced:
@@ -300,23 +356,4 @@ rviz2 -d "$(ros2 pkg prefix --share probe_nav_llm)/config/sofa_scan.rviz" --ros-
 ros2 bag play liver_scan --clock
 ```
 
-The workspace supplies the UR5 mesh resources for offline viewing. Marker
-descriptions repeat once per second so recordings can start mid-session.
-
-The right-side depth camera looks down at the abdomen. It publishes registered
-`/depth_camera/image_raw` and `/depth_camera/camera_info` in
-`depth_camera_optical_frame` at up to 5 Hz. Each 160 × 120 float image gives
-optical-axis depth in metres, with NaN for empty pixels. Depth is rendered
-from the selected patient, blanket, furniture, UR5 and probe meshes.
-
-RViz starts in the **Overhead pan** view. Middle-drag in the 3D viewport to
-pan, scroll to zoom, or select **Bedside orbit** in the Views panel for an
-angled view. The grid spacing is 10 cm.
-
-The **Right-side RGB camera** panel displays synthetic scene color on
-`/rgb_camera/image_raw` (rgb8), aligned pixel-for-pixel and timestamped with
-the depth image. Both streams share `/depth_camera/camera_info`.
-
-The default RViz layout includes **RGB-D point cloud** alongside the arm, grid,
-RGB, depth, and B-mode displays. Check it in **Displays** to overlay the camera
-points from `/depth_camera/points`. Uncheck it to hide the overlay.
+The workspace supplies the UR5 mesh resources for offline viewing.
