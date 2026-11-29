@@ -12,6 +12,18 @@ ATTITUDE = np.array([[0., 0., -1.], [1., 0., 0.], [0., -1., 0.]])
 PROBE_LENGTH = .10
 
 
+BASE_FRAME = 'ur5_base'
+
+
+def in_base(points):
+    """Transform SOFA scene coordinates to the Z-up robot mounting frame."""
+    return (np.asarray(points) - BASE[:3, 3]) @ BASE[:3, :3]
+
+
+def in_scene(point):
+    return BASE[:3, :3] @ point + BASE[:3, 3]
+
+
 def origin(xyz, rpy):
     transform = np.eye(4)
     transform[:3, :3] = Rotation.from_euler('xyz', rpy, degrees=True).as_matrix()
@@ -51,3 +63,18 @@ def solve(target, previous):
         step = np.linalg.lstsq(jac, error, rcond=1e-5)[0]
         joints += step / max(1, np.max(np.abs(step))/.25)
     raise ValueError('UR5 cannot reach the requested probe pose')
+
+
+def probe_mesh():
+    theta = np.arange(24)*2*np.pi/24
+    rings = [(0, .021, .021), (.02, .019, .018), (.075, .015, .009),
+             (PROBE_LENGTH-.004, .016, .006), (PROBE_LENGTH, .014, .005)]
+    vertices = [[a*np.cos(t), b*np.sin(t), z] for z, a, b in rings for t in theta]
+    triangles = []
+    for row in range(len(rings)-1):
+        for i in range(24):
+            a, b = 24*row+i, 24*row+(i+1)%24
+            triangles.extend([(a,b,b+24), (a,b+24,a+24)])
+    last = 24*(len(rings)-1)
+    triangles.extend((last, last+i, last+i+1) for i in range(1,23))
+    return np.array(vertices), triangles

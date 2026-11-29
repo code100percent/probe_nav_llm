@@ -110,6 +110,10 @@ def furniture(skin):
             yield f'caster{i}{j}', *wheel(y,z), RUBBER
     yield 'underframe', *box((-.58,0,-.025), (.07,.085,1.25)), METAL
 
+    yield from robot_table()
+
+
+def robot_table():
     top, y0, z0 = BASE[:3,3]
     thickness = .035
     yield 'robotTable', *box((top-thickness/2,y0,z0), (thickness,.38,.46)), (.45,.52,.56)

@@ -4,6 +4,12 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import yaml
+from rclpy.action import ActionServer, CancelResponse, GoalResponse
+from rclpy.task import Future
+from probe_nav_interfaces.action import ScanRegion
+from probe_nav_llm.arm_display import ArmDisplay
+from probe_nav_llm.depth_publisher import DepthPublisher
 
 import rclpy
 from ament_index_python.packages import get_package_share_directory
@@ -14,7 +20,7 @@ from std_msgs.msg import Float32, String
 
 from probe_nav_llm.sofa_scan import Phantom
 from probe_nav_llm.patient import DEFAULT_BODY, patient
-from probe_nav_llm.ur5 import ATTITUDE, JOINTS
+from probe_nav_llm.ur5 import ATTITUDE, BASE, BASE_FRAME, JOINTS, in_base, in_scene
 from scipy.spatial.transform import Rotation
 
 
@@ -43,15 +49,70 @@ class SofaBridge(Node):
                        PROBE_NAV_POLICY=policy)
             self.process = subprocess.Popen([binary, '-l', 'SofaPython3', '-g', gui, '-a', str(scene)],
                                             env=env, pass_fds=(child.fileno(),))
+        self.display = ArmDisplay(self)
+        self.depth = DepthPublisher(self, self.skin)
+        with (scene.parent.parent / 'config' / 'regions.yaml').open() as stream:
+            self.regions = yaml.safe_load(stream)['regions']
+        self.busy = False
+        self.active = None
+        self.request_id = None
+        self.outcome = None
+        self.last_progress = None
+        self.action = ActionServer(self, ScanRegion, '/probe/scan', self.execute,
+                                   goal_callback=self.goal, cancel_callback=self.cancel)
         self.create_timer(0.025, self.poll_scene)
 
+    def goal(self, request):
+        if self.busy or request.region == 'home' or request.region not in self.regions:
+            return GoalResponse.REJECT
+        self.busy = True
+        return GoalResponse.ACCEPT
+
+    def send_request(self, request):
+        self.channel.send(json.dumps(request).encode())
+
+    async def execute(self, handle):
+        self.active = handle
+        self.request_id = bytes(handle.goal_id.uuid).hex()
+        self.outcome = Future()
+        self.last_progress = None
+        try:
+            coords = self.regions[handle.request.region]
+            self.send_request({'id': self.request_id, 'target': [coords[k] for k in 'xyz']})
+            state, message = await self.outcome
+            if state == 'canceled':
+                handle.canceled()
+            elif state == 'done':
+                handle.succeed()
+            else:
+                handle.abort()
+            return ScanRegion.Result(message=message)
+        except OSError as err:
+            handle.abort()
+            return ScanRegion.Result(message=str(err))
+        finally:
+            self.busy = False
+            self.active = None
+
+    def cancel(self, handle):
+        if self.active is None or handle.goal_id != self.active.goal_id or self.outcome.done():
+            return CancelResponse.REJECT
+        try:
+            self.send_request({'id': self.request_id, 'cancel': True})
+        except OSError:
+            return CancelResponse.REJECT
+        return CancelResponse.ACCEPT
+
     def target(self, msg):
-        if msg.header.frame_id != 'torso_link':
-            self.feedback.publish(String(data='Expected torso_link target'))
+        if self.busy:
+            self.feedback.publish(String(data='Scan action active; cancel it before sending a target.'))
+            return
+        if msg.header.frame_id != BASE_FRAME:
+            self.feedback.publish(String(data='Expected ur5_base target'))
             return
         p = msg.pose.position
         try:
-            self.channel.send(json.dumps([p.x, p.y, p.z]).encode())
+            self.send_request({'id': '', 'target': in_scene([p.x, p.y, p.z]).tolist()})
         except BlockingIOError:
             self.feedback.publish(String(data='SOFA command queue full'))
 
@@ -68,19 +129,28 @@ class SofaBridge(Node):
                 break
             if not sample:
                 break
-            angles, tip, notice = json.loads(sample)
+            angles, tip, notice, request_id, state, phase, progress = json.loads(sample)
+            if self.active and request_id == self.request_id and not self.outcome.done():
+                if state in ('failed', 'canceled', 'done'):
+                    if state != 'done' or not self.active.is_cancel_requested:
+                        self.outcome.set_result((state, notice or state))
+                elif (phase, progress) != self.last_progress:
+                    self.active.publish_feedback(ScanRegion.Feedback(phase=phase, progress=progress))
+                    self.last_progress = (phase, progress)
             self.publish_sample(angles, tip)
             if notice:
                 self.feedback.publish(String(data=notice))
 
     def publish_sample(self, angles, tip):
         pose = PoseStamped()
-        pose.header.frame_id = 'torso_link'
+        pose.header.frame_id = BASE_FRAME
         pose.header.stamp = self.get_clock().now().to_msg()
-        pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = tip
+        pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = in_base(tip)
         q = pose.pose.orientation
-        q.x, q.y, q.z, q.w = Rotation.from_matrix(ATTITUDE).as_quat()
+        q.x, q.y, q.z, q.w = Rotation.from_matrix(BASE[:3, :3].T @ ATTITUDE).as_quat()
         self.pose.publish(pose)
+        self.display.publish(angles, pose.header.stamp)
+        self.depth.publish(angles, pose.header.stamp)
         joints = JointState()
         joints.header = pose.header
         joints.name = JOINTS

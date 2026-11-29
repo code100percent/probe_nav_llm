@@ -46,7 +46,7 @@ cd ~/ros2_ws
 
 source /opt/ros/jazzy/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
-colcon build --packages-select probe_nav_llm
+colcon build --packages-up-to probe_nav_llm
 source install/local_setup.bash
 ```
 
@@ -92,27 +92,22 @@ ros2 topic echo /probe/feedback
 
 ## Run the SOFA bedside scan
 
-Set `SOFA_ROOT` to the SOFA installation directory. The directory should
-contain `bin/runSofa`; the scene also needs the `SofaPython3` plugin. From
-the ROS workspace root, build and source the package, then start a scan:
+From the workspace root, start the simulation in one terminal:
 
 ```bash
-export SOFA_ROOT="/path/to/SOFA"
-./src/probe_nav_llm/run_scan.sh "scan the left kidney"
+./src/probe_nav_llm/run_sim.sh
 ```
 
-With no command argument, the script starts a liver scan:
+Leave it running. To start the showcase, use a second terminal in the workspace root:
 
 ```bash
-./src/probe_nav_llm/run_scan.sh
+./src/probe_nav_llm/run_scan.sh 6
 ```
 
-The script starts the launch and waits for the simulated pose stream and
-parser before sending the command. Close the SOFA window or press Ctrl+C to
-stop it. If `runSofa` is not at `$SOFA_ROOT/bin/runSofa`, set `RUN_SOFA` to the
-executable path. `ROS_DISTRO` can override the script's default of `jazzy`.
+The script sends one scan command per region and waits for retraction before
+continuing. The default count is six. Larger counts repeat the region list.
 
-To launch SOFA manually instead, use a sourced terminal:
+To start SOFA, use a sourced terminal:
 
 ```bash
 export SOFA_ROOT="/path/to/SOFA"
@@ -205,7 +200,7 @@ input.
 | Topic | Message | Purpose |
 | --- | --- | --- |
 | `/scan_command` | `std_msgs/String` | Natural-language command input. |
-| `/probe/target_pose` | `geometry_msgs/PoseStamped` | Target in the `torso_link` frame. |
+| `/probe/target_pose` | `geometry_msgs/PoseStamped` | Target in `ur5_base` for SOFA or `torso_link` for the standalone navigation demo. |
 | `/probe/current_pose` | `geometry_msgs/PoseStamped` | Current simulated probe pose. |
 | `/probe/feedback` | `std_msgs/String` | Parser, scan, and simulator status. |
 | `/probe/marker` | `visualization_msgs/Marker` | Probe marker for the ROS demo. |
@@ -229,7 +224,7 @@ python3 -m probe_nav_llm.train_scan \
   --seed 42 \
   --episodes 40000
 cd ~/ros2_ws
-colcon build --packages-select probe_nav_llm
+colcon build --packages-up-to probe_nav_llm
 source install/local_setup.bash
 ```
 
@@ -246,7 +241,7 @@ probe_nav_llm/          ROS nodes, parser, scan planner, and UR5 model
 probe_nav_llm/assets/   Patient meshes, UR5 data, and policy checkpoint
 scenes/                 SOFA scene
 test/                   Scan-planner tests
-run_scan.sh             SOFA launch-and-command helper
+run_scan.sh             Sequential scan showcase
 ```
 
 The bundled patient meshes and robot geometry retain their source and license
@@ -268,3 +263,60 @@ This is an independent student simulation project and research prototype. It
 is not a medical device and is not intended for diagnosis, treatment, or use
 on people. The simulations and synthetic images do not establish clinical
 safety or performance.
+
+## SOFA scan action, RViz and bag playback
+
+Build with `colcon build --packages-up-to probe_nav_llm` from the workspace and
+source `install/setup.bash`. Start the simulation with `./src/probe_nav_llm/run_sim.sh rviz:=true`.
+RViz opens maximized on X11 and fullscreen on Wayland-only displays and uses the Z-up `ur5_base` fixed frame and displays the UR5 meshes, the
+transducer and the latest B-mode image. TF follows the SOFA joint samples from
+`ur5_base` through the shoulder and wrist to `probe_link`. The fixed camera transform runs directly from `ur5_base` to `depth_camera_optical_frame`.
+
+Send one of the six region keys (for example `left_kidney`) from another sourced terminal:
+
+```bash
+ros2 action send_goal /probe/scan probe_nav_interfaces/action/ScanRegion "{region: liver}" --feedback
+```
+
+Feedback reports the motion phase and fraction of planned waypoints completed.
+Ctrl+C in the action client requests cancellation. The arm stops its current
+sweep and retracts before reporting cancellation. An active action owns the
+arm until it finishes. The topic-based showcase can run between actions.
+
+Start recording before sending a scan. Stop the recorder with Ctrl+C afterward:
+
+```bash
+ros2 bag record -o liver_scan --topics /depth_camera/points /tf /tf_static /rgb_camera/image_raw /depth_camera/image_raw /depth_camera/camera_info /joint_states /probe/arm_markers /probe/current_pose /probe/contact_force /probe/bmode /probe/feedback /probe/scan/_action/feedback /probe/scan/_action/status --include-hidden-topics
+```
+
+For offline playback, close the live simulator and start RViz in one terminal.
+Play the recorded telemetry in another terminal with the same workspace sourced:
+
+```bash
+rviz2 -d "$(ros2 pkg prefix --share probe_nav_llm)/config/sofa_scan.rviz" --ros-args -p use_sim_time:=true
+```
+
+```bash
+ros2 bag play liver_scan --clock
+```
+
+The workspace supplies the UR5 mesh resources for offline viewing. Marker
+descriptions repeat once per second so recordings can start mid-session.
+
+The right-side depth camera looks down at the abdomen. It publishes registered
+`/depth_camera/image_raw` and `/depth_camera/camera_info` in
+`depth_camera_optical_frame` at up to 5 Hz. Each 160 × 120 float image gives
+optical-axis depth in metres, with NaN for empty pixels. Depth is rendered
+from the selected patient, blanket, furniture, UR5 and probe meshes.
+
+RViz starts in the **Overhead pan** view. Middle-drag in the 3D viewport to
+pan, scroll to zoom, or select **Bedside orbit** in the Views panel for an
+angled view. The grid spacing is 10 cm.
+
+The **Right-side RGB camera** panel displays synthetic scene color on
+`/rgb_camera/image_raw` (rgb8), aligned pixel-for-pixel and timestamped with
+the depth image. Both streams share `/depth_camera/camera_info`.
+
+The default RViz layout includes **RGB-D point cloud** alongside the arm, grid,
+RGB, depth, and B-mode displays. Check it in **Displays** to overlay the camera
+points from `/depth_camera/points`. Uncheck it to hide the overlay.

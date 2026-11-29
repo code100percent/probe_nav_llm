@@ -1,0 +1,51 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Enabled: true
+  Global Options:
+    Fixed Frame: ur5_base
+    Background Color: 36; 43; 50
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Displays:
+    - Class: rviz_default_plugins/PointCloud2
+      Name: RGB-D point cloud
+      Enabled: true
+      Topic:
+        Value: /depth_camera/points
+        Depth: 1
+      Color Transformer: RGB8
+      Position Transformer: XYZ
+      Style: Flat Squares
+      Size (m): 0.008
+      Decay Time: 0
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Overhead pan
+      Target Frame: <Fixed Frame>
+      Scale: 650
+      Angle: 0
+      X: -0.35
+      Y: -0.01
+    Saved:
+      - Class: rviz_default_plugins/TopDownOrtho
+        Name: Overhead pan
+        Target Frame: <Fixed Frame>
+        Scale: 650
+        Angle: 0
+        X: -0.35
+        Y: -0.01
+      - Class: rviz_default_plugins/Orbit
+        Name: Bedside orbit
+        Target Frame: <Fixed Frame>
+        Focal Point: {X: -0.35, Y: -0.01, Z: 0.16}
+        Distance: 1.6
+        Pitch: 0.55
+        Yaw: 2.5

@@ -15,6 +15,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
         (os.path.join('share', package_name, 'scenes'), glob('scenes/*.py')),
+        (os.path.join('share', package_name, 'meshes'), glob('meshes/*.stl')),
         (os.path.join('share', package_name, 'config'), glob('config/*')),
     ],
     install_requires=['setuptools', 'pyyaml'],
@@ -26,6 +27,7 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'maximize_rviz = probe_nav_llm.maximize_rviz:main',
             'sofa_bridge = probe_nav_llm.sofa_bridge:main',
             'language_parser_node = probe_nav_llm.language_parser_node:main',
             'llm_language_parser_node = probe_nav_llm.llm_language_parser_node:main',

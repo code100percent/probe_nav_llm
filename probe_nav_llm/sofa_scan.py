@@ -27,7 +27,7 @@ class Scan:
         if not all(map(isfinite, (x, y, z))) or abs(y) > 0.17 or not -0.10 <= z <= 0.16:
             raise ValueError('Target outside phantom scan area')
         steps = [('lift', (CLEAR, *self.tip[1:]))]
-        if (x, y, z) == (0.0, *HOME[1:]):
+        if dist((x, y, z), (0.0, *HOME[1:])) < 1e-9:
             steps.append(('home', HOME))
         else:
             points = endpoints(y, z)

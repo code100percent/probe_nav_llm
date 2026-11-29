@@ -1,0 +1,84 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Enabled: true
+  Global Options:
+    Fixed Frame: ur5_base
+    Background Color: 36; 43; 50
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Floor (10 cm)
+      Enabled: true
+      Plane: XY
+      Reference Frame: <Fixed Frame>
+      Offset: {X: 0, Y: 0, Z: -0.76}
+      Cell Size: 0.1
+      Plane Cell Count: 22
+      Color: 100; 117; 128
+      Alpha: 0.32
+    - Class: rviz_default_plugins/MarkerArray
+      Name: UR5 and probe
+      Enabled: true
+      Topic:
+        Value: /probe/arm_markers
+    - Class: rviz_default_plugins/Image
+      Name: B-mode
+      Enabled: true
+      Topic:
+        Value: /probe/bmode
+    - Class: rviz_default_plugins/Image
+      Name: Right-side depth camera
+      Enabled: true
+      Normalize Range: true
+      Topic:
+        Value: /depth_camera/image_raw
+    - Class: rviz_default_plugins/Image
+      Name: Right-side RGB camera
+      Enabled: true
+      Topic:
+        Value: /rgb_camera/image_raw
+    - Class: rviz_default_plugins/PointCloud2
+      Name: RGB-D point cloud
+      Enabled: false
+      Topic:
+        Value: /depth_camera/points
+        Depth: 1
+      Color Transformer: RGB8
+      Position Transformer: XYZ
+      Style: Flat Squares
+      Size (m): 0.008
+      Decay Time: 0
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Overhead pan
+      Target Frame: <Fixed Frame>
+      Scale: 1100
+      Angle: 0
+      X: -0.35
+      Y: -0.01
+    Saved:
+      - Class: rviz_default_plugins/TopDownOrtho
+        Name: Overhead pan
+        Target Frame: <Fixed Frame>
+        Scale: 1100
+        Angle: 0
+        X: -0.35
+        Y: -0.01
+      - Class: rviz_default_plugins/Orbit
+        Name: Bedside orbit
+        Target Frame: <Fixed Frame>
+        Focal Point: {X: -0.35, Y: -0.01, Z: 0.16}
+        Distance: 1.6
+        Pitch: 0.55
+        Yaw: 2.5
+Window Geometry:
+  QMainWindow State: 000000ff00000000fd0000000200000000000000dc00000384fc0200000002fb000000100044006900730070006c0061007900730100000000000001bf0000001a00fffffffb0000000a0056006900650077007301000001c5000001bf0000001a00ffffff000000010000014000000384fc0200000003fb0000002a00520069006700680074002d00730069006400650020005200470042002000630061006d0065007200610100000000000001280000001a00fffffffb0000002e00520069006700680074002d0073006900640065002000640065007000740068002000630061006d006500720061010000012e000001280000001a00fffffffb0000000c0042002d006d006f00640065010000025c000001280000001a00ffffff000003b40000038400000004000000040000000800000008fc00000000

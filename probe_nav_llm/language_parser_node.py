@@ -16,10 +16,13 @@ for more flexible / compositional language understanding (the
 import os
 import re
 
+from probe_nav_llm.ur5 import BASE_FRAME, in_base
+
 import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from std_msgs.msg import String
 
@@ -46,6 +49,7 @@ SYNONYMS = {
 class LanguageParserNode(Node):
     def __init__(self):
         super().__init__('language_parser_node')
+        self.robot_base_targets = self.declare_parameter('robot_base_targets', False).value
 
         self.declare_parameter('regions_file', '')
         regions_path = self.get_parameter('regions_file').get_parameter_value().string_value
@@ -137,10 +141,14 @@ class LanguageParserNode(Node):
     def publish_target(self, coords):
         pose = PoseStamped()
         pose.header.stamp = self.get_clock().now().to_msg()
-        pose.header.frame_id = 'torso_link'
-        pose.pose.position.x = coords['x']
-        pose.pose.position.y = coords['y']
-        pose.pose.position.z = coords['z']
+        xyz = [coords[k] for k in 'xyz']
+        if self.robot_base_targets:
+            pose.header.frame_id = BASE_FRAME
+            xyz = in_base(xyz)
+            # Region commands specify position; SOFA sets the tool attitude.
+        else:
+            pose.header.frame_id = 'torso_link'
+        pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = xyz
         pose.pose.orientation.w = 1.0
         self.pub_target.publish(pose)
 
@@ -148,9 +156,13 @@ class LanguageParserNode(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = LanguageParserNode()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 
 
 if __name__ == '__main__':
