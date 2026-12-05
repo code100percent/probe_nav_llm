@@ -22,8 +22,10 @@ from sensor_msgs.msg import Image, JointState
 from std_msgs.msg import Float32, Float64MultiArray, String
 
 from probe_nav_llm.sofa_scan import Phantom
+from probe_nav_llm.scan_timing import ImageHold, Timing
+from probe_nav_llm.ultrasound_reference import ReferenceDisplay
 from probe_nav_llm.patient import DEFAULT_BODY, patient
-from probe_nav_llm.ur5 import ATTITUDE, BASE, BASE_FRAME, JOINTS, in_base, in_scene
+from probe_nav_llm.ur5 import forward, BASE, BASE_FRAME, JOINTS, in_base, in_scene
 from scipy.spatial.transform import Rotation
 
 
@@ -31,6 +33,7 @@ class SofaBridge(Node):
     def __init__(self):
         super().__init__('sofa_probe_arm')
         binary = self.declare_parameter('run_sofa', 'runSofa').value
+        roll = float(self.declare_parameter('probe_roll_deg', 0.0).value)
         gui = self.declare_parameter('gui', 'imgui').value
         body = self.declare_parameter('body', DEFAULT_BODY).value
         policy = self.declare_parameter('policy', 'learned').value
@@ -42,14 +45,18 @@ class SofaBridge(Node):
         self.joints = self.create_publisher(JointState, '/joint_states', 10)
         self.force = self.create_publisher(Float32, '/probe/contact_force', 10)
         self.image = self.create_publisher(Image, '/probe/bmode', 10)
+        self.segmentation = self.create_publisher(Image, "/probe/organ_labels", 1)
         self.feedback = self.create_publisher(String, '/probe/feedback', 10)
         defaults = camera_defaults()
         self.channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self.channel.setblocking(False)
         scene = Path(get_package_share_directory('probe_nav_llm')) / 'scenes' / 'arm_scan.py'
+        config = os.environ.get('PROBE_SCAN_CONFIG', scene.parent.parent / 'config' / 'scan_config.yaml')
+        timing = Timing.load(config)
+        self.image_hold = ImageHold(timing.final_image_hold_s)
         with child:
             env = dict(os.environ, PROBE_SCAN_FD=str(child.fileno()), PROBE_NAV_BODY=body,
-                       PROBE_NAV_POLICY=policy)
+                       PROBE_SCAN_CONFIG=str(config), PROBE_NAV_POLICY=policy, PROBE_ROLL_DEG=str(roll))
             self.process = subprocess.Popen([binary, '-l', 'SofaPython3', '-g', gui, '-a', str(scene)],
                                             env=env, pass_fds=(child.fileno(),))
         self.display = ArmDisplay(self)
@@ -59,7 +66,11 @@ class SofaBridge(Node):
         self.create_subscription(Float64MultiArray, '/rgbd_camera/offsets', self.adjust_camera, 1)
         with (scene.parent.parent / 'config' / 'regions.yaml').open() as stream:
             self.regions = yaml.safe_load(stream)['regions']
-        self.phantom = Phantom(self.skin, self.regions)
+        self.phantom = Phantom(self.skin)
+        self.references = ReferenceDisplay(self.regions)
+        self.reference_pub = self.create_publisher(Image, "/probe/ultrasound_reference", 1)
+        self.last_reference = None
+        self.reference_ms = 0
         self.busy = False
         self.active = None
         self.request_id = None
@@ -169,7 +180,9 @@ class SofaBridge(Node):
         pose.header.stamp = self.get_clock().now().to_msg()
         pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = in_base(tip)
         q = pose.pose.orientation
-        q.x, q.y, q.z, q.w = Rotation.from_matrix(BASE[:3, :3].T @ ATTITUDE).as_quat()
+        frames, _ = forward(angles)
+        attitude = frames[-1][:3, :3]
+        q.x, q.y, q.z, q.w = Rotation.from_matrix(BASE[:3, :3].T @ attitude).as_quat()
         self.pose.publish(pose)
         self.display.publish(angles, pose.header.stamp)
         self.depth.publish(angles, pose.header.stamp)
@@ -183,15 +196,35 @@ class SofaBridge(Node):
         except ValueError:
             force = 0.0  # Above empty space during a retracted transfer.
         self.force.publish(Float32(data=force))
+        stamp = pose.header.stamp
+        now_ns = stamp.sec*10**9 + stamp.nanosec
+        clear = self.image_hold.clear_due(force > 0, now_ns)
         if force > 0:
-            frame = self.phantom.image(tip)
-            image = Image()
-            image.header = pose.header
-            image.encoding = 'mono8'
-            image.height, image.width = frame.shape
-            image.step = image.width
-            image.data = frame.tobytes()
-            self.image.publish(image)
+            image, labels = self.phantom.render(tip, attitude)
+            self.publish_frame(self.image, pose.header, image)
+            self.publish_frame(self.segmentation, pose.header, labels)
+        elif clear:
+            blank = np.zeros(self.phantom.map_x.shape, np.uint8)
+            self.publish_frame(self.image, pose.header, blank)
+            self.publish_frame(self.segmentation, pose.header, blank)
+        now_ms = now_ns // 1000000
+        frame = self.references.update(tip, force > 0, now_ms)
+        if frame is not self.last_reference or (frame is not None and now_ms-self.reference_ms >= 500):
+            self.reference_ms = now_ms
+            self.last_reference = frame
+            if frame is None:
+                frame = np.zeros((480, 640), np.uint8)
+            self.publish_frame(self.reference_pub, pose.header, frame)
+
+    @staticmethod
+    def publish_frame(publisher, header, frame):
+        image = Image()
+        image.header = header
+        image.encoding = "mono8"
+        image.height, image.width = frame.shape
+        image.step = image.width
+        image.data = frame.tobytes()
+        publisher.publish(image)
 
     def close(self):
         if self.process.poll() is None:

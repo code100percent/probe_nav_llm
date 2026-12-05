@@ -16,3 +16,30 @@ registered to the stretcher and posed with the arms beside the torso.
 Morph: https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/caucasian-male-young.target
 CC0 1.0. Original copyright (C) 2014 Manuel Bastioni, transferred to the
 MakeHuman copyright holders listed above.
+
+Ultrasound teaching references from Wikimedia Commons, included unmodified.
+The display rescales, converts to grayscale and adds a reference caption.
+Each displayed adaptation retains the corresponding source license.
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+reference_abdomen.jpg — James Heilman, MD, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:US_normal_abdominal_aorta.JPG
+reference_liver.jpg — Mikael Häggström, CC0
+https://commons.wikimedia.org/wiki/File:Ultrasonography_of_a_normal_liver.jpg
+reference_right_kidney.jpg — Ptrump16, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Ultrasound_liver_right_lobe_and_right_kidney.jpg
+reference_left_kidney.jpg — Nevit Dilmen, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Kidney_ultrasound_110315132820_1329070.jpg
+reference_bladder.jpg — Nevit Dilmen, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Ultrasound_Scan_ND_013.jpg
+reference_heart.gif — Fruehaufsteher2, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Ultrasound_of_human_heart_apical_4-cahmber_view.gif
+
+torso_atlas.npz — adapted from Jakob Wasserthal et al., TotalSegmentator
+v2.0.1, case s0287, https://doi.org/10.5281/zenodo.10047292
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Fourteen binary masks combined, cropped and relabeled by tools/build_atlas.py.
+No CT intensities included. The simulator applies an approximate spatial fit
+to the supine skin meshes. The source authors do not endorse this adaptation.

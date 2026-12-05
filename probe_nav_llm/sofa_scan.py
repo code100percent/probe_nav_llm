@@ -5,6 +5,8 @@ from math import ceil, dist, isfinite
 import numpy as np
 
 
+from probe_nav_llm.acoustics import Phantom
+from probe_nav_llm.scan_timing import Timing
 from probe_nav_llm.patient import patient
 from probe_nav_llm.scan_policy import EXPERT, endpoints, position_bin, scan_order
 
@@ -12,11 +14,15 @@ from probe_nav_llm.scan_policy import EXPERT, endpoints, position_bin, scan_orde
 CLEAR = 0.27
 INDENTATION = 0.002
 HOME = (CLEAR, 0.0, 0.15)
-SPEED = 0.06
+SPEED = Timing().travel_speed_mm_s / 1000
 
 
 class Scan:
-    def __init__(self, skin=None, scores=None):
+    def __init__(self, skin=None, scores=None, timing=Timing()):
+        self.timing = timing
+        self.travel_speed = timing.travel_speed_mm_s / 1000
+        self.sweep_speed = timing.scan_speed_mm_s / 1000
+        self.hold_remaining = 0.
         self.scores = scores
         self.skin = patient() if skin is None else skin
         self.tip = HOME
@@ -44,43 +50,36 @@ class Scan:
                     depth = skin.height(lateral, superior) - INDENTATION
                     steps.append(('sweep', (depth, lateral, superior)))
                 start = end
+            length = sum(dist(a[1], b[1]) for a, b in zip(steps, steps[1:]) if b[0] == 'sweep')
+            self.sweep_speed = self.timing.scan_speed_mm_s / 1000
+            if self.timing.minimum_sweep_s:
+                self.sweep_speed = min(self.sweep_speed, length / self.timing.minimum_sweep_s)
             steps.append(('retract', (CLEAR, *steps[-1][1][1:])))
+        self.hold_remaining = self.timing.initial_contact_hold_s
         self.steps = deque(steps)
 
     def tick(self, dt):
         if not self.steps:
             return False
         self.phase, end = self.steps[0]
-        distance = dist(self.tip, end)
-        if distance <= SPEED * dt:
+        if self.phase == 'sweep' and self.hold_remaining > 1e-9:
+            self.phase = 'contact_hold'
+            self.hold_remaining -= dt
+            return False
+        speed = self.sweep_speed if self.phase == 'sweep' else self.travel_speed
+        # Carry unused distance across consecutive waypoints to avoid rounding
+        # every millimetre of the sweep up to a whole simulation tick.
+        budget = speed * dt
+        while self.steps and self.steps[0][0] == self.phase:
+            end = self.steps[0][1]
+            distance = dist(self.tip, end)
+            if distance > budget + 1e-12:
+                self.tip = tuple(a + (b-a)*budget/distance for a, b in zip(self.tip, end))
+                return False
             self.tip = end
             self.steps.popleft()
-            if not self.steps:
-                self.phase = 'idle'
-                return True
-        else:
-            self.tip = tuple(a + (b-a) * SPEED * dt / distance for a, b in zip(self.tip, end))
+            budget = max(0., budget-distance)
+        if not self.steps:
+            self.phase = 'idle'
+            return True
         return False
-
-
-class Phantom:
-    """Fixed scatterer texture with synthetic targets under the configured windows, sampled in Y/depth."""
-    def __init__(self, skin=None, regions=None):
-        self.skin = patient() if skin is None else skin
-        self.inclusions = [(r['y'], r['z']) for name, r in (regions or {}).items()
-                           if name not in ('home', 'abdomen')]
-        self.texture = np.random.default_rng(7).rayleigh(39, (80, 192, 240)).astype(np.float32)
-
-    def image(self, tip):
-        x, y, z = tip
-        depth = (self.skin.height(y, z) - x) + np.arange(80)[:, None] * 0.001
-        lateral = y + np.linspace(-0.03, 0.03, 96)
-        iy = np.clip(np.rint((lateral + 0.24) / 0.0025).astype(int), 0, 191)
-        iz = int(np.clip(round((z + 0.14) / 0.0025), 0, self.texture.shape[2]-1))
-        ix = np.clip(np.rint(depth / 0.001).astype(int), 0, 79)
-        echo = self.texture[ix, iy, iz]
-        for cy, cz in self.inclusions:
-            radius = ((lateral-cy)/0.025)**2 + ((z-cz)/0.025)**2 + ((depth-0.04)/0.016)**2
-            echo *= np.where(radius < 1, 0.35, 1)
-            echo += np.where(abs(radius-1) < 0.10, 70, 0)
-        return np.clip(echo * np.exp(-8*depth), 0, 255).astype(np.uint8)

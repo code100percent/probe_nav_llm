@@ -138,6 +138,7 @@ The SOFA launch accepts these arguments:
 | Argument | Values | Default | Description |
 | --- | --- | --- | --- |
 | `body` | `male`, `original` | `male` | Selects the bundled patient surface. |
+| `probe_roll_deg` | degrees | `0` | Rotates the tool about its beam axis for the entire run. |
 | `policy` | `learned`, `raster` | `learned` | Chooses the learned sweep order or fixed raster order. |
 | `run_sofa` | Executable name or path | `runSofa` | SOFA executable to start. |
 | `rviz` | `true`, `false` | `false` | Starts RViz with the SOFA visualization. |
@@ -174,8 +175,8 @@ scan path. The default learned policy chooses the row order and direction; the
 `raster` policy uses the fixed expert order. The phantom produces repeatable
 synthetic B-mode frames while the probe is in contact. The scene uses
 prescribed kinematics, a static patient mesh, and a simple spring contact
-estimate. It does **not** simulate acoustic propagation, realistic tissue
-mechanics, or robot dynamics.
+estimate. The renderer approximates pulse echoes along straight beams.
+Tissue deformation, robot dynamics and full-wave propagation are outside this model.
 
 ## Commands and named regions
 
@@ -238,6 +239,8 @@ action accepts a structured region directly and bypasses text parsing.
 | `/joint_states` | `sensor_msgs/JointState` | Simulated UR5 joint angles (SOFA mode). |
 | `/probe/contact_force` | `std_msgs/Float32` | Estimated contact force (SOFA mode). |
 | `/probe/bmode` | `sensor_msgs/Image` | Synthetic B-mode frames during contact (SOFA mode). |
+| `/probe/organ_labels` | `sensor_msgs/Image` | Per-pixel atlas IDs aligned to B-mode (mono8). |
+| `/probe/ultrasound_reference` | `sensor_msgs/Image` | Recorded teaching example selected by contact window. |
 | `/probe/scan` | `probe_nav_interfaces/action/ScanRegion` | Region-based scan action (SOFA mode). |
 | `/probe/arm_markers` | `visualization_msgs/MarkerArray` | UR5 links and probe markers (SOFA mode). |
 | `/depth_camera/image_raw` | `sensor_msgs/Image` | Registered float depth image (SOFA mode). |
@@ -399,9 +402,56 @@ use these patient sides regardless of the camera angle.
 White patches in the perception window show visible parts of the configured
 30 × 20 mm scan footprints. Colored labels describe broader surface regions.
 Camera motion changes the projection only. The probe follows the selected
-mesh's surface at each sweep point. The two meshes contain no internal
-anatomy. Organ names identify approximate simulation targets, and the B-mode
-image uses a synthetic inclusion under each organ window. Abdomen is a
-general surface scan. For measured registration, replace the y and z values
-in `config/regions.yaml` with calibrated torso_link coordinates, rebuild the
-package and restart the simulation.
+mesh's surface at each sweep point. Editing a target moves the probe over
+the fixed anatomy. It does not move an organ.
+
+### Pose-dependent B-mode
+
+Run `bash src/probe_nav_llm/run_sim.sh rviz:=true probe_roll_deg:=90`
+from the workspace root for a longitudinal sweep. Use 0 for transverse.
+The default RViz B-mode panel shows `/probe/bmode`. The bridge uses flange
+forward kinematics and the simulated tip location. Tool X spans the image,
+tool Z points into the patient. The 62-degree curved array samples 144 beams
+to 175 mm depth, then scan-converts to 336 × 280 pixels. The last frame stays visible for five seconds after contact ends. The
+scan planner holds roll constant throughout each sweep.
+
+The segmented volume comes from [TotalSegmentator v2.0.1 case s0287](https://doi.org/10.5281/zenodo.10047292).
+It is fitted to each body using superior and lateral landmarks and the
+anterior and posterior skin intersections. The fit is approximate. Both
+meshes share the same internal anatomy. To rebuild the packaged volume, run
+`python3 tools/build_atlas.py /path/to/s0287/segmentations` in this package.
+The source masks are cropped and combined in their original voxel grid.
+
+`/probe/organ_labels` shares the image timestamp and pixel grid. Values are
+0 for background or unsegmented tissue, 1 liver, 2 right kidney, 3 left
+kidney, 4 heart, 5 bladder, 6 spleen, 7 pancreas, 8 stomach, 9 colon, 10 small
+bowel, 11 aorta, 12 inferior vena cava, 13 left lower lung and 14 right lower
+lung. The atlas stores the names in this order.
+
+The CPU renderer uses fixed volumetric scatterers, interface reflection,
+two-way attenuation, transmission loss, finite beam width, RMS envelope
+detection, gain and log compression. Material parameters are illustrative.
+The whole-organ masks lack internal heart chambers and fine renal anatomy.
+There is no cardiac motion, blood flow, refraction or full-wave solver.
+These simulated images are intended for software testing only.
+
+### Recorded ultrasound references
+
+Enable **Recorded reference** in RViz for `/probe/ultrasound_reference`.
+This optional display selects independent recordings by contact window.
+The heart is a four-chamber cine loop. Other targets show stills, including
+an abdominal aorta view and a bladder with a Foley catheter. These examples
+do not drive the renderer. See [source credits](probe_nav_llm/assets/SOURCES.txt).
+
+### Scan timing
+
+Edit [scan_config.yaml](config/scan_config.yaml) and restart `run_sim.sh`.
+The wrapper reads the source file directly. Set `PROBE_SCAN_CONFIG` to use
+another file. Direct ROS launches use the installed copy by default.
+
+The probe travels at 60 mm/s and pauses for 2 seconds on contact. It follows
+the sweep at up to 10 mm/s, slowing down to spend at least 15 seconds on the
+path. Set `minimum_sweep_s` to 0 to use the configured speed alone. The
+motion timing uses simulation time. The final B-mode and organ label frames
+remain visible for 5 seconds after the last contact frame, then clear.
+This display hold does not delay retraction or a new scan.

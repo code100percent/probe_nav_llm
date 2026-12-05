@@ -13,7 +13,8 @@ from probe_nav_llm.scan_room import furniture
 from probe_nav_llm.depth_camera import camera_mount, camera_pose, ORIGIN, ROTATION
 from probe_nav_llm.patient import ASSETS, DEFAULT_BODY, patient
 from probe_nav_llm.sofa_scan import CLEAR, Scan
-from probe_nav_llm.ur5 import LINKS, probe_mesh, solve
+from probe_nav_llm.scan_timing import Timing
+from probe_nav_llm.ur5 import ATTITUDE, LINKS, probe_mesh, solve
 
 
 def rigid_pose(frame):
@@ -24,7 +25,9 @@ class ArmScan(Sofa.Core.Controller):
     def __init__(self, root, skin):
         super().__init__(name='ArmScan')
         scores = trained_scores() if os.environ.get('PROBE_NAV_POLICY', 'learned') == 'learned' else None
-        self.scan = Scan(skin, scores)
+        self.scan = Scan(skin, scores, Timing.load(os.environ['PROBE_SCAN_CONFIG']))
+        roll = float(os.environ.get("PROBE_ROLL_DEG", "0"))
+        self.attitude = ATTITUDE @ Rotation.from_euler("z", roll, degrees=True).as_matrix()
         self.channel = socket.fromfd(int(os.environ['PROBE_SCAN_FD']), socket.AF_UNIX,
                                      socket.SOCK_SEQPACKET)
         self.channel.setblocking(False)
@@ -33,7 +36,7 @@ class ArmScan(Sofa.Core.Controller):
         self.request_id = ""
         self.state = "idle"
         self.total = 1
-        self.joints, frames, self.tip = solve(self.scan.tip, [0, -1.4, 1.6, -1.6, -1.57, 0])
+        self.joints, frames, self.tip = solve(self.scan.tip, [0, -1.4, 1.6, -1.6, -1.57, 0], self.attitude)
         self.mount = {}
         for name, vertices, faces, color in camera_mount():
             part = root.addChild(name)
@@ -103,7 +106,7 @@ class ArmScan(Sofa.Core.Controller):
         if self.scan.steps:
             finished = self.scan.tick(dt)
             try:
-                self.joints, frames, self.tip = solve(self.scan.tip, self.joints)
+                self.joints, frames, self.tip = solve(self.scan.tip, self.joints, self.attitude)
                 self.jointAngles.value = self.joints.tolist()
                 for pose, frame in zip(self.link_poses, [*frames, frames[-1]]):
                     pose.transform.value = rigid_pose(frame)

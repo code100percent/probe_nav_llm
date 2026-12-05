@@ -1,0 +1,6 @@
+# SOFA scan timing. Restart run_sim.sh after editing.
+travel_speed_mm_s: 60      # Approach, lower, retract and home
+scan_speed_mm_s: 10        # Maximum speed along the skin
+minimum_sweep_s: 15        # Slow down shorter paths to reach this duration (0 disables)
+initial_contact_hold_s: 2  # Pause before the first sweep
+final_image_hold_s: 5      # Keep the last B-mode and label images after contact ends

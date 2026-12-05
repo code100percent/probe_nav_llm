@@ -49,11 +49,11 @@ def forward(joints):
     return links, tip
 
 
-def solve(target, previous):
+def solve(target, previous, attitude=ATTITUDE):
     joints = np.array(previous, dtype=float)
     for _ in range(60):
         links, tip = forward(joints)
-        angular = Rotation.from_matrix(ATTITUDE @ links[-1][:3, :3].T).as_rotvec()
+        angular = Rotation.from_matrix(attitude @ links[-1][:3, :3].T).as_rotvec()
         error = np.r_[target-tip, angular]
         if np.linalg.norm(error) < 1e-8:
             return joints, links, tip

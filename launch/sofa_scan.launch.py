@@ -9,6 +9,7 @@ from launch_ros.substitutions import FindPackageShare
 from launch.actions import DeclareLaunchArgument, Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 
 
 from probe_nav_llm.patient import BODY_MODELS, DEFAULT_BODY
@@ -39,10 +40,11 @@ def generate_launch_description():
         DeclareLaunchArgument('body', default_value=DEFAULT_BODY, choices=list(BODY_MODELS),
                               description='Patient body displayed on the stretcher.'),
         DeclareLaunchArgument('run_sofa', default_value='runSofa'),
+        DeclareLaunchArgument('probe_roll_deg', default_value='0.0', description='Probe rotation about the beam axis in degrees'),
         DeclareLaunchArgument('model', default_value='qwen2.5:1.5b'),
         Node(package='probe_nav_llm', executable='ollama_parser', output='screen',
              parameters=[{'robot_base_targets': True, 'model': LaunchConfiguration('model')}]),
         Node(package='probe_nav_llm', executable='sofa_bridge', output='screen',
              parameters=[{'run_sofa': LaunchConfiguration('run_sofa'), 'body': LaunchConfiguration('body'),
-                          'policy': LaunchConfiguration('policy')}], on_exit=Shutdown()),
+                          'policy': LaunchConfiguration('policy'), 'probe_roll_deg': ParameterValue(LaunchConfiguration('probe_roll_deg'), value_type=float)}], on_exit=Shutdown()),
     ])

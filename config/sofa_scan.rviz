@@ -35,6 +35,11 @@ Visualization Manager:
       Topic:
         Value: /probe/bmode
     - Class: rviz_default_plugins/Image
+      Name: Recorded reference
+      Enabled: false
+      Topic:
+        Value: /probe/ultrasound_reference
+    - Class: rviz_default_plugins/Image
       Name: Right-side depth camera
       Enabled: true
       Normalize Range: true

@@ -58,14 +58,17 @@ def test_trained_region_sweeps(body):
     scan = Scan(skin, trained_scores())
     config = Path(__file__).parents[1] / 'config' / 'regions.yaml'
     regions = yaml.safe_load(config.read_text())['regions']
-    phantom = Phantom(skin, regions)
+    phantom = Phantom(skin)
     q = [0, -1.4, 1.6, -1.6, -1.57, 0]
     for name, region in regions.items():
         if name == 'home':
             continue
         y, z = region['y'], region['z']
-        if name != 'abdomen':
-            assert (y, z) in phantom.inclusions
+        expected = {'abdomen': 'aorta', 'bladder': 'urinary_bladder',
+                    'right_kidney': 'kidney_right', 'left_kidney': 'kidney_left'}.get(name, name)
+        image, labels = phantom.render((skin.height(y, z)-INDENTATION, y, z))
+        assert image.dtype == np.uint8 and image.shape == labels.shape
+        assert np.count_nonzero(labels == phantom.names.index(expected)) > 100
         scan.target(.1, y, z)
         points = endpoints(y, z)
         reached = []
@@ -90,3 +93,22 @@ def test_patient_side_of_scan_windows():
     for name, sign in [('right_kidney', -1), ('liver', -1), ('left_kidney', 1), ('heart', 1)]:
         region = regions[name]
         assert np.all(sign * endpoints(region['y'], region['z'])[:, 0] > 0)
+
+
+def test_flange_roll_changes_the_anatomical_slice():
+    from scipy.spatial.transform import Rotation
+
+    phantom = Phantom()
+    tip = (phantom.skin.height(-.11, .17)-INDENTATION, -.11, .17)
+    q = [0, -1.4, 1.6, -1.6, -1.57, 0]
+    first, mask = phantom.render(tip)
+    rolled = ATTITUDE @ Rotation.from_euler('z', 90, degrees=True).as_matrix()
+    _, frames, actual = solve(tip, q, rolled)
+    assert actual == pytest.approx(tip, abs=1e-7)
+    assert frames[-1][:3, :3] == pytest.approx(rolled, abs=1e-7)
+    second, rotated = phantom.render(actual, frames[-1][:3, :3])
+    assert np.count_nonzero(mask != rotated) > 1000
+    assert np.mean(np.abs(first.astype(float) - second)) > 5
+    _, moved = phantom.render((tip[0], tip[1], tip[2]+.01))
+    assert np.count_nonzero(mask != moved) > 100
+    assert np.array_equal(first, phantom.image(tip))

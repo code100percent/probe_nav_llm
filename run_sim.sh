@@ -3,7 +3,7 @@
 set -eo pipefail
 
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    echo 'Usage: run_sim.sh [body:=male|original] [policy:=learned|raster] [rviz:=true|false] [model:=qwen2.5:1.5b]'
+    echo 'Usage: run_sim.sh [body:=male|original] [policy:=learned|raster] [rviz:=true|false] [model:=qwen2.5:1.5b] [probe_roll_deg:=0]'
     echo 'Set RUN_SOFA or SOFA_ROOT to select a SOFA installation.'
     exit 0
 fi
@@ -11,6 +11,7 @@ fi
 package_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 workspace=$(cd -- "$package_dir/../.." && pwd)
 export PROBE_CAMERA_CONFIG="${PROBE_CAMERA_CONFIG:-$package_dir/config/camera_pose.yaml}"
+export PROBE_SCAN_CONFIG="${PROBE_SCAN_CONFIG:-$package_dir/config/scan_config.yaml}"
 if [[ ! -f "$workspace/install/local_setup.bash" ]]; then
     echo "Build probe_nav_llm with colcon from $workspace first." >&2
     exit 1
