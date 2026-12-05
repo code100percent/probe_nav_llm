@@ -35,7 +35,7 @@ def test_live_commands():
         cases = [('scan the ' + name.replace('_', ' '), coords)
                  for name, coords in node.regions.items() if name != 'home']
         cases += [('return home', node.regions['home']),
-                  ('move slightly left', dict(node.regions['home'], y=-.01)),
+                  ('move slightly left', dict(node.regions['home'], y=.01)),
                   ('please examine the left kidney', node.regions['left_kidney']),
                   ('scan the brain', None)]
         errors = []

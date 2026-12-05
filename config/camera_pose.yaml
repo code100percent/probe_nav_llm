@@ -1,5 +1,5 @@
 # Offsets from the original mount. Use whole centimetres and degrees.
-# Negative translations move left, toward the feet, or down.
+# right_cm follows the camera mount (+Y = patient-left). Other axes are head and up.
 right_cm: -14   # -35 to 35
 head_cm: 37     # -45 to 45
 up_cm: -28      # -35 to 35

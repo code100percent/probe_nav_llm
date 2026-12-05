@@ -6,7 +6,7 @@ from std_msgs.msg import String
 
 from probe_nav_llm import ollama_parser as parser
 
-REGIONS = {'home': dict(x=0., y=0., z=.15), 'left_kidney': dict(x=.2, y=-.11, z=.19)}
+REGIONS = {'home': dict(x=0., y=0., z=.15), 'left_kidney': dict(x=.2, y=.11, z=.19)}
 
 
 def test_named_and_relative_commands():
@@ -15,7 +15,7 @@ def test_named_and_relative_commands():
     assert target == REGIONS['left_kidney']
     shifted = parser.resolve(dict(region='relative', directions=['up', 'left'], size='small'),
                              REGIONS, target, .02)
-    assert shifted == pytest.approx(dict(x=.2, y=-.12, z=.20))
+    assert shifted == pytest.approx(dict(x=.2, y=.12, z=.20))
     assert target == REGIONS['left_kidney']
 
 

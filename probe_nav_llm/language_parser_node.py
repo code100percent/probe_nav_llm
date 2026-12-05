@@ -124,9 +124,9 @@ class LanguageParserNode(Node):
             amount = self.step * 2.0
 
         if re.search(r'\bleft\b', text):
-            dy -= amount
-        if re.search(r'\bright\b', text):
             dy += amount
+        if re.search(r'\bright\b', text):
+            dy -= amount
         if re.search(r'\bup\b|\bhigher\b|\bsuperior(ly)?\b', text):
             dz += amount
         if re.search(r'\bdown\b|\blower\b|\binferior(ly)?\b', text):

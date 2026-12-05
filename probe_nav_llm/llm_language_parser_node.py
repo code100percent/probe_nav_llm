@@ -42,7 +42,7 @@ Respond with ONLY a JSON object, no prose, no markdown fences, matching:
 {{
   "region": "<one of the valid regions, or null if no region is named>",
   "dx": <float meters, forward(+)/back(-) offset from that region, default 0>,
-  "dy": <float meters, patient-right(+)/left(-) offset, default 0>,
+  "dy": <float meters, patient-right(-)/left(+) offset, default 0>,
   "dz": <float meters, up(+)/down(-) offset, default 0>
 }}
 

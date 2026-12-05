@@ -1,4 +1,4 @@
-"""Pinhole depth camera looking down from patient-right (+Y in torso_link)."""
+"""Pinhole depth camera looking down from patient-left (+Y in torso_link)."""
 import numpy as np
 from scipy.spatial.transform import Rotation
 
@@ -19,7 +19,7 @@ FOCAL = 126.
 CX, CY = (WIDTH-1)/2, (HEIGHT-1)/2
 
 
-# Offsets in centimetres (patient right, toward head, up) and degrees.
+# Offsets in centimetres (mount +Y, toward head, up) and degrees.
 LIMITS = (35, 45, 35, 180, 80, 100)
 
 

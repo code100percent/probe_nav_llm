@@ -9,7 +9,7 @@ from std_msgs.msg import String
 
 from probe_nav_llm.language_parser_node import LanguageParserNode
 
-DIRECTIONS = {'left': ('y', -1), 'right': ('y', 1), 'up': ('z', 1),
+DIRECTIONS = {'left': ('y', 1), 'right': ('y', -1), 'up': ('z', 1),
               'down': ('z', -1), 'forward': ('x', 1), 'back': ('x', -1)}
 SCALES = {'small': .5, 'normal': 1., 'large': 2.}
 PROMPT = """Classify one simulated probe command. Return JSON only.

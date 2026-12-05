@@ -81,3 +81,12 @@ def test_trained_region_sweeps(body):
             scan.tick(.025)
             q, _, tip = solve(scan.tip, q)
             assert dist(tip, scan.tip) < 1e-7
+
+
+def test_patient_side_of_scan_windows():
+    from probe_nav_llm.scan_policy import endpoints
+    config = Path(__file__).parents[1] / 'config' / 'regions.yaml'
+    regions = yaml.safe_load(config.read_text())['regions']
+    for name, sign in [('right_kidney', -1), ('liver', -1), ('left_kidney', 1), ('heart', 1)]:
+        region = regions[name]
+        assert np.all(sign * endpoints(region['y'], region['z'])[:, 0] > 0)

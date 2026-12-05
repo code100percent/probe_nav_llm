@@ -74,6 +74,8 @@ def annotate(rgb, labels, windows=None):
         j = np.argmin((rows-rows.mean())**2 + (cols-cols.mean())**2)
         x, y = int(cols[j]*scale+scale//2), int(rows[j]*scale+scale//2)
         sides[int(x >= view.shape[1]//2)].append((y, x+margin, name, COLORS[i].tolist()))
+    # Keep lateral scan callouts beside the matching arm in oblique views.
+    arm_edges = {entry[2]: edge for edge, entries in enumerate(sides) for entry in entries}
     for name, (rows, cols) in (windows or {}).items():
         color = (255, 255, 255)
         for row, col in zip(rows, cols):
@@ -81,7 +83,13 @@ def annotate(rgb, labels, windows=None):
             cv2.rectangle(canvas, (x, y), (x+scale-1, y+scale-1), color, -1)
         x = int(cols.mean()*scale)+scale//2
         y = int(rows.mean()*scale)+scale//2
-        sides[int(x >= view.shape[1]//2)].append((y, x+margin, 'Abd. scan' if name == 'abdomen' else name.replace('_', ' ').title(), color))
+        label = 'Abd. scan' if name == 'abdomen' else name.replace('_', ' ').title()
+        edge = int(x >= view.shape[1]//2)
+        if name in ('left_kidney', 'heart'):
+            edge = arm_edges.get('Left arm', edge)
+        elif name in ('right_kidney', 'liver'):
+            edge = arm_edges.get('Right arm', edge)
+        sides[edge].append((y, x+margin, label, color))
     for right, entries in enumerate(sides):
         edge = margin + right*view.shape[1]
         last = -15

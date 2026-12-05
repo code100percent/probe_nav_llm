@@ -392,6 +392,10 @@ It cannot identify internal organs or interpret real patient images.
 
 ### Fixed phantom scan windows
 
+In `torso_link`, negative Y is patient-right (liver and right kidney) and
+positive Y is patient-left (heart and left kidney). Relative probe commands
+use these patient sides regardless of the camera angle.
+
 White patches in the perception window show visible parts of the configured
 30 × 20 mm scan footprints. Colored labels describe broader surface regions.
 Camera motion changes the projection only. The probe follows the selected
