@@ -10,6 +10,7 @@ fi
 
 package_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 workspace=$(cd -- "$package_dir/../.." && pwd)
+export PROBE_CAMERA_CONFIG="${PROBE_CAMERA_CONFIG:-$package_dir/config/camera_pose.yaml}"
 if [[ ! -f "$workspace/install/local_setup.bash" ]]; then
     echo "Build probe_nav_llm with colcon from $workspace first." >&2
     exit 1

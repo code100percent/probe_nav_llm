@@ -6,6 +6,7 @@ optional Google Gemini-backed parser, a lightweight ROS visualization demo,
 and a SOFA simulation of a UR5 arm scanning a patient model.
 
 ![Probe navigation visualization](image.png)
+![alt text](image-1.png)
 
 ## What this project does
 
@@ -357,3 +358,28 @@ ros2 bag play liver_scan --clock
 ```
 
 The workspace supplies the UR5 mesh resources for offline viewing.
+
+The **RGB-D camera pose** window opens with the graphical SOFA launch. Adjust
+lateral position, head/foot position and height in centimetres, or roll,
+pitch and yaw in degrees relative to the initial camera pose. Release the
+slider or pause briefly to apply. **Reset to default pose** restores all six
+offsets to the values in `config/camera_pose.yaml`. Edit this file and restart
+`run_sim.sh` to change the startup pose. Slider changes are temporary.
+Set `camera_controls:=false` to launch without the window.
+
+### RGB-D body perception
+
+The graphical SOFA launch starts `perception_node` automatically. Press Q or
+Escape in the OpenCV window to close the display. The node keeps publishing
+`/perception/annotated` (BGR8). Launch with `perception:=false` to disable it.
+To run separately in a sourced workspace, use
+`ros2 run probe_nav_llm perception_node`. Append
+`--ros-args -p show_window:=false` for headless publishing.
+
+The node synchronizes `/rgb_camera/image_raw`, `/depth_camera/image_raw` and
+`/depth_camera/camera_info` by timestamp and uses the matching camera TF.
+It identifies the simulator's skin material and classifies visible 3D points
+using approximate boundaries for the two supine meshes. Left and right are
+the patient's sides. Regions with fewer than 12 pixels have no callout.
+This assumes the fixed patient placement and material used by this simulator.
+It cannot identify internal organs or interpret real patient images.

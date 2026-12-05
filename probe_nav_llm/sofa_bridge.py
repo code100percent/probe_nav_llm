@@ -5,6 +5,9 @@ from pathlib import Path
 import socket
 import subprocess
 import yaml
+import numpy as np
+from probe_nav_llm.camera_config import camera_defaults
+from probe_nav_llm.depth_camera import LIMITS
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.task import Future
 from probe_nav_interfaces.action import ScanRegion
@@ -16,7 +19,7 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import PoseStamped
 from rclpy.node import Node
 from sensor_msgs.msg import Image, JointState
-from std_msgs.msg import Float32, String
+from std_msgs.msg import Float32, Float64MultiArray, String
 
 from probe_nav_llm.sofa_scan import Phantom
 from probe_nav_llm.patient import DEFAULT_BODY, patient
@@ -41,6 +44,7 @@ class SofaBridge(Node):
         self.force = self.create_publisher(Float32, '/probe/contact_force', 10)
         self.image = self.create_publisher(Image, '/probe/bmode', 10)
         self.feedback = self.create_publisher(String, '/probe/feedback', 10)
+        defaults = camera_defaults()
         self.channel, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         self.channel.setblocking(False)
         scene = Path(get_package_share_directory('probe_nav_llm')) / 'scenes' / 'arm_scan.py'
@@ -51,6 +55,9 @@ class SofaBridge(Node):
                                             env=env, pass_fds=(child.fileno(),))
         self.display = ArmDisplay(self)
         self.depth = DepthPublisher(self, self.skin)
+        self.camera_offsets = [0.] * 6
+        self.adjust_camera(Float64MultiArray(data=list(map(float, defaults))))
+        self.create_subscription(Float64MultiArray, '/rgbd_camera/offsets', self.adjust_camera, 1)
         with (scene.parent.parent / 'config' / 'regions.yaml').open() as stream:
             self.regions = yaml.safe_load(stream)['regions']
         self.busy = False
@@ -61,6 +68,21 @@ class SofaBridge(Node):
         self.action = ActionServer(self, ScanRegion, '/probe/scan', self.execute,
                                    goal_callback=self.goal, cancel_callback=self.cancel)
         self.create_timer(0.025, self.poll_scene)
+
+    def adjust_camera(self, msg):
+        values = list(msg.data)
+        if len(values) != 6 or not np.all(np.abs(values) <= LIMITS):
+            self.get_logger().warning('Invalid RGB-D camera offsets')
+            return
+        if values == self.camera_offsets:
+            return
+        try:
+            self.send_request({'camera': values})
+        except BlockingIOError:
+            self.get_logger().warning('Camera command queue full')
+            return
+        self.depth.camera.set_pose(values)
+        self.camera_offsets = values
 
     def goal(self, request):
         if self.busy or request.region == 'home' or request.region not in self.regions:

@@ -10,7 +10,7 @@ from scipy.spatial.transform import Rotation
 
 from probe_nav_llm.scan_policy import trained_scores
 from probe_nav_llm.scan_room import furniture
-from probe_nav_llm.depth_camera import camera_mount
+from probe_nav_llm.depth_camera import camera_mount, camera_pose, ORIGIN, ROTATION
 from probe_nav_llm.patient import ASSETS, DEFAULT_BODY, patient
 from probe_nav_llm.sofa_scan import CLEAR, Scan
 from probe_nav_llm.ur5 import LINKS, probe_mesh, solve
@@ -34,6 +34,12 @@ class ArmScan(Sofa.Core.Controller):
         self.state = "idle"
         self.total = 1
         self.joints, frames, self.tip = solve(self.scan.tip, [0, -1.4, 1.6, -1.6, -1.57, 0])
+        self.mount = {}
+        for name, vertices, faces, color in camera_mount():
+            part = root.addChild(name)
+            self.mount[name] = part.addObject('VisualTransform', recursive=True)
+            part.addChild('visual').addObject('OglModel', position=vertices, triangles=faces,
+                                               color=[*color, 1.])
         self.link_poses = []
         self.addData(name="jointAngles", type="vector<double>", value=self.joints.tolist(),
                      help="UR5 joint positions in radians, shoulder to wrist")
@@ -52,6 +58,18 @@ class ArmScan(Sofa.Core.Controller):
                                           triangles=triangles, color=color)
         self.link_poses.append(pose)
 
+    def move_camera(self, offsets):
+        origin, rotation = camera_pose(offsets)
+        for name, pose in self.mount.items():
+            frame = np.eye(4)
+            frame[:3, 3] = origin - ORIGIN
+            if name in ('cameraPost', 'cameraFoot'):
+                frame[0, 3] = 0.
+            elif name in ('depthCamera', 'depthLens'):
+                frame[:3, :3] = rotation @ ROTATION.T
+                frame[:3, 3] = origin - frame[:3, :3] @ ORIGIN
+            pose.transform.value = rigid_pose(frame)
+
     def onAnimateBeginEvent(self, event):
         # runSofa can animate faster than wall time. Pace the producer so both
         # the SOFA viewport and ROS consumers see motion at the commanded speed.
@@ -64,9 +82,11 @@ class ArmScan(Sofa.Core.Controller):
             target = self.channel.recv(512)
         except BlockingIOError:
             target = None
-        if target:
+        request = json.loads(target) if target else {}
+        if 'camera' in request:
+            self.move_camera(request['camera'])
+        elif request:
             try:
-                request = json.loads(target)
                 self.request_id = request['id']
                 if request.get('cancel'):
                     self.scan.steps.clear()
@@ -117,7 +137,7 @@ def createScene(root):
     body = os.environ.get('PROBE_NAV_BODY', DEFAULT_BODY)
     skin = patient(body)
     room = root.addChild('furniture')
-    for name, vertices, faces, color in (*furniture(skin), *camera_mount()):
+    for name, vertices, faces, color in furniture(skin):
         room.addChild(name).addObject('OglModel', position=vertices, triangles=faces,
                                       color=[*color, 1.0])
     root.addChild('patient_' + body).addObject('OglModel', name='skin', position=skin.vertices,

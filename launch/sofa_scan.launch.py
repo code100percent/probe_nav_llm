@@ -27,6 +27,12 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('rviz_view', default_value='sofa_scan', choices=['point_cloud', 'sofa_scan']),
         DeclareLaunchArgument('rviz', default_value='false'),
+        DeclareLaunchArgument('perception', default_value='true' if (x11 or os.environ.get('WAYLAND_DISPLAY')) else 'false'),
+        Node(package='probe_nav_llm', executable='perception_node', output='screen',
+             condition=IfCondition(LaunchConfiguration('perception'))),
+        DeclareLaunchArgument('camera_controls', default_value='true' if (x11 or os.environ.get('WAYLAND_DISPLAY')) else 'false'),
+        Node(package='probe_nav_llm', executable='camera_controls',
+             condition=IfCondition(LaunchConfiguration('camera_controls'))),
         *([RegisterEventHandler(OnProcessStart(target_action=rviz, on_start=maximize))] if x11 else []),
         rviz,
         DeclareLaunchArgument('policy', default_value='learned', choices=['learned', 'raster']),

@@ -27,6 +27,8 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'camera_controls = probe_nav_llm.camera_controls:main',
+            'perception_node = probe_nav_llm.perception:main',
             'maximize_rviz = probe_nav_llm.maximize_rviz:main',
             'sofa_bridge = probe_nav_llm.sofa_bridge:main',
             'language_parser_node = probe_nav_llm.language_parser_node:main',

@@ -1,5 +1,6 @@
 """Pinhole depth camera looking down from patient-right (+Y in torso_link)."""
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 from probe_nav_llm.patient import ASSETS
 from probe_nav_llm.scan_room import box, furniture, FLOOR
@@ -18,9 +19,21 @@ FOCAL = 126.
 CX, CY = (WIDTH-1)/2, (HEIGHT-1)/2
 
 
+# Offsets in centimetres (patient right, toward head, up) and degrees.
+LIMITS = (35, 45, 35, 180, 80, 100)
+
+
+def camera_pose(offsets):
+    right, head, up, roll, pitch, yaw = offsets
+    origin = ORIGIN + np.array([up, right, head]) / 100
+    # Optical Z is forward, X right and Y down.
+    rotation = ROTATION @ Rotation.from_euler('YXZ', [yaw, pitch, roll], degrees=True).as_matrix()
+    return origin, rotation
+
+
 def camera_mount():
     yield 'cameraFoot', *box((FLOOR+.018,.65,.40), (.036,.23,.22)), (.25,.27,.30)
-    yield 'cameraPost', *box(((FLOOR+1.02)/2,.65,.40), (1.02-FLOOR,.023,.023)), (.45,.47,.50)
+    yield 'cameraPost', *box(((FLOOR+1.37)/2,.65,.40), (1.37-FLOOR,.023,.023)), (.45,.47,.50)
     yield 'cameraBracket', *box((1.02,.585,.40), (.023,.13,.023)), (.45,.47,.50)
     for name, center, size, color in [
         ('depthCamera', (0,0,-.022), (.105,.042,.044), (.16,.18,.20)),
@@ -30,9 +43,9 @@ def camera_mount():
         yield name, vertices @ ROTATION.T + ORIGIN, faces, color
 
 
-def raster(buffer, vertices, faces, rgb, colors):
+def raster(buffer, vertices, faces, rgb, colors, origin, rotation):
     """Z-buffer opaque triangles in pixel tiles with perspective-correct depth."""
-    cam = (np.asarray(vertices) - ORIGIN) @ ROTATION
+    cam = (np.asarray(vertices) - origin) @ rotation
     tri = cam[np.asarray(faces)]
     keep = np.all(tri[:,:,2] > .02, axis=1)
     colors = np.broadcast_to(colors, (len(tri), 3))[keep]
@@ -72,11 +85,9 @@ def raster(buffer, vertices, faces, rgb, colors):
 
 class DepthCamera:
     def __init__(self, skin):
-        self.background = np.zeros((HEIGHT,WIDTH), dtype=np.float32)
-        self.background_rgb = np.full((HEIGHT, WIDTH, 3), 32, dtype=np.uint8)
-        raster(self.background, skin.vertices, skin.faces, self.background_rgb, (.76,.50,.37))
-        for _, vertices, faces, color in furniture(skin):
-            raster(self.background, vertices, faces, self.background_rgb, color)
+        self.scene = [(skin.vertices, skin.faces, (.76,.50,.37))]
+        self.scene.extend((v, f, color) for _, v, f, color in furniture(skin))
+        self.set_pose([0]*6)
         with np.load(ASSETS / 'ur5.npz') as meshes:
             self.links = [(meshes[k], meshes[k+'_faces']) for k in LINKS]
         self.links.append(probe_mesh())
@@ -85,6 +96,14 @@ class DepthCamera:
         materials.append((.94,.94,.90))
         self.face_colors = np.concatenate([np.tile(color, (len(faces), 1))
                                            for color, (_, faces) in zip(materials, self.links)])
+
+    def set_pose(self, offsets):
+        self.origin, self.rotation = camera_pose(offsets)
+        self.background = np.zeros((HEIGHT, WIDTH), dtype=np.float32)
+        self.background_rgb = np.full((HEIGHT, WIDTH, 3), 32, dtype=np.uint8)
+        for vertices, faces, color in self.scene:
+            raster(self.background, vertices, faces, self.background_rgb, color,
+                   self.origin, self.rotation)
 
     def image(self, angles):
         return self.rgbd(angles)[1]
@@ -99,5 +118,5 @@ class DepthCamera:
             triangles.append(np.asarray(faces)+offset)
             offset += len(local)
         rgb = self.background_rgb.copy()
-        raster(buffer, np.concatenate(vertices), np.concatenate(triangles), rgb, self.face_colors)
+        raster(buffer, np.concatenate(vertices), np.concatenate(triangles), rgb, self.face_colors, self.origin, self.rotation)
         return rgb, np.divide(1., buffer, out=np.full_like(buffer, np.nan), where=buffer>0)

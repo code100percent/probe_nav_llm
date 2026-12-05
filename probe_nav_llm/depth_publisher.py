@@ -2,7 +2,7 @@ import numpy as np
 from geometry_msgs.msg import TransformStamped
 from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import CameraInfo, Image, PointCloud2, PointField
-from tf2_ros import StaticTransformBroadcaster
+from tf2_ros import TransformBroadcaster
 
 from probe_nav_llm.depth_camera import CX, CY, FOCAL, FRAME, HEIGHT, ORIGIN, ROTATION, WIDTH, DepthCamera
 
@@ -42,15 +42,7 @@ class DepthPublisher:
         self.color_images = node.create_publisher(Image, '/rgb_camera/image_raw', 1)
         self.cloud = node.create_publisher(PointCloud2, '/depth_camera/points', 1)
         self.info = node.create_publisher(CameraInfo, '/depth_camera/camera_info', 1)
-        self.tf = StaticTransformBroadcaster(node)
-        t = TransformStamped()
-        t.header.frame_id = BASE_FRAME
-        t.header.stamp = node.get_clock().now().to_msg()
-        t.child_frame_id = FRAME
-        p, q = t.transform.translation, t.transform.rotation
-        p.x, p.y, p.z = in_base(ORIGIN)
-        q.x, q.y, q.z, q.w = Rotation.from_matrix(BASE[:3, :3].T @ ROTATION).as_quat()
-        self.tf.sendTransform(t)
+        self.tf = TransformBroadcaster(node)
         self.last_ns = None
 
     def publish(self, angles, stamp):
@@ -58,6 +50,14 @@ class DepthPublisher:
         if self.last_ns is not None and 0 <= ns-self.last_ns < 200_000_000:
             return
         self.last_ns = ns
+        t = TransformStamped()
+        t.header.frame_id = BASE_FRAME
+        t.header.stamp = stamp
+        t.child_frame_id = FRAME
+        p, q = t.transform.translation, t.transform.rotation
+        p.x, p.y, p.z = in_base(self.camera.origin)
+        q.x, q.y, q.z, q.w = Rotation.from_matrix(BASE[:3, :3].T @ self.camera.rotation).as_quat()
+        self.tf.sendTransform(t)
         rgb, frame = self.camera.rgbd(angles)
         image = Image()
         image.header.stamp, image.header.frame_id = stamp, FRAME
