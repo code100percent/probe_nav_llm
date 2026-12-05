@@ -47,8 +47,8 @@ SYNONYMS = {
 
 
 class LanguageParserNode(Node):
-    def __init__(self):
-        super().__init__('language_parser_node')
+    def __init__(self, node_name='language_parser_node'):
+        super().__init__(node_name)
         self.robot_base_targets = self.declare_parameter('robot_base_targets', False).value
 
         self.declare_parameter('regions_file', '')

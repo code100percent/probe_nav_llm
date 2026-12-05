@@ -1,36 +1,14 @@
-# Named scan regions on the simulated torso phantom.
-# Coordinates are in meters, relative to the `torso_link` frame origin.
-# x: anterior(+)/posterior(-) depth, y: left(+)/right(-)... here we use
-#    y: patient-right(+) / patient-left(-), z: superior(+)/inferior(-)
+# Approximate surface windows on the two registered supine simulation meshes.
+# Metres in torso_link. +y is patient-right, +z toward the head.
+# x is nominal for the demo. SOFA samples actual skin height at every point.
+# Home is a special command, not a scan window.
 regions:
-  home:
-    x: 0.00
-    y: 0.00
-    z: 0.15
-  abdomen:
-    x: 0.05
-    y: 0.00
-    z: 0.05
-  liver:
-    x: 0.10
-    y: 0.08
-    z: 0.05
-  right_kidney:
-    x: 0.05
-    y: 0.15
-    z: 0.03
-  left_kidney:
-    x: 0.05
-    y: -0.15
-    z: 0.03
-  heart:
-    x: 0.15
-    y: -0.05
-    z: 0.08
-  bladder:
-    x: -0.10
-    y: 0.00
-    z: 0.02
+  home:         {x: 0.00, y: 0.00,   z: 0.15}
+  abdomen:      {x: 0.21, y: 0.00,   z: 0.135}
+  liver:        {x: 0.22, y: 0.085,  z: 0.245}
+  right_kidney: {x: 0.19, y: 0.110,  z: 0.170}
+  left_kidney:  {x: 0.20, y: -0.110, z: 0.190}
+  heart:        {x: 0.21, y: -0.050, z: 0.390}
+  bladder:      {x: 0.19, y: 0.00,   z: -0.020}
 
-# Default offset (meters) applied per modifier word, e.g. "slightly left"
 step: 0.02

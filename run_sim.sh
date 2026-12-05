@@ -3,7 +3,7 @@
 set -eo pipefail
 
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
-    echo 'Usage: run_sim.sh [body:=male|original] [policy:=learned|raster] [rviz:=true|false]'
+    echo 'Usage: run_sim.sh [body:=male|original] [policy:=learned|raster] [rviz:=true|false] [model:=qwen2.5:1.5b]'
     echo 'Set RUN_SOFA or SOFA_ROOT to select a SOFA installation.'
     exit 0
 fi

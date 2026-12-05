@@ -24,7 +24,7 @@ class Scan:
         self.phase = 'idle'
 
     def target(self, x, y, z):
-        if not all(map(isfinite, (x, y, z))) or abs(y) > 0.17 or not -0.10 <= z <= 0.16:
+        if not all(map(isfinite, (x, y, z))) or abs(y) > 0.17 or not -0.10 <= z <= 0.42:
             raise ValueError('Target outside phantom scan area')
         steps = [('lift', (CLEAR, *self.tip[1:]))]
         if dist((x, y, z), (0.0, *HOME[1:])) < 1e-9:
@@ -64,20 +64,22 @@ class Scan:
 
 
 class Phantom:
-    """Fixed scatterer texture with two ellipsoidal inclusions, sampled in Y/depth."""
-    def __init__(self, skin=None):
+    """Fixed scatterer texture with synthetic targets under the configured windows, sampled in Y/depth."""
+    def __init__(self, skin=None, regions=None):
         self.skin = patient() if skin is None else skin
-        self.texture = np.random.default_rng(7).rayleigh(39, (80, 192, 144)).astype(np.float32)
+        self.inclusions = [(r['y'], r['z']) for name, r in (regions or {}).items()
+                           if name not in ('home', 'abdomen')]
+        self.texture = np.random.default_rng(7).rayleigh(39, (80, 192, 240)).astype(np.float32)
 
     def image(self, tip):
         x, y, z = tip
         depth = (self.skin.height(y, z) - x) + np.arange(80)[:, None] * 0.001
         lateral = y + np.linspace(-0.03, 0.03, 96)
         iy = np.clip(np.rint((lateral + 0.24) / 0.0025).astype(int), 0, 191)
-        iz = int(np.clip(round((z + 0.14) / 0.0025), 0, 143))
+        iz = int(np.clip(round((z + 0.14) / 0.0025), 0, self.texture.shape[2]-1))
         ix = np.clip(np.rint(depth / 0.001).astype(int), 0, 79)
         echo = self.texture[ix, iy, iz]
-        for cy, cz in [(0.08, 0.05), (-0.05, 0.08)]:
+        for cy, cz in self.inclusions:
             radius = ((lateral-cy)/0.025)**2 + ((z-cz)/0.025)**2 + ((depth-0.04)/0.016)**2
             echo *= np.where(radius < 1, 0.35, 1)
             echo += np.where(abs(radius-1) < 0.10, 70, 0)

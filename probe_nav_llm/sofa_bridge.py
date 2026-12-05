@@ -37,7 +37,6 @@ class SofaBridge(Node):
         if policy not in ('learned', 'raster'):
             raise ValueError(f'Unknown scan policy {policy!r}')
         self.skin = patient(body)
-        self.phantom = Phantom(self.skin)
         self.create_subscription(PoseStamped, '/probe/target_pose', self.target, 10)
         self.pose = self.create_publisher(PoseStamped, '/probe/current_pose', 10)
         self.joints = self.create_publisher(JointState, '/joint_states', 10)
@@ -60,6 +59,7 @@ class SofaBridge(Node):
         self.create_subscription(Float64MultiArray, '/rgbd_camera/offsets', self.adjust_camera, 1)
         with (scene.parent.parent / 'config' / 'regions.yaml').open() as stream:
             self.regions = yaml.safe_load(stream)['regions']
+        self.phantom = Phantom(self.skin, self.regions)
         self.busy = False
         self.active = None
         self.request_id = None

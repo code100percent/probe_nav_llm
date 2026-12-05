@@ -19,3 +19,13 @@ def test_visible_regions(body):
     assert annotate(rgb, labels).dtype == np.uint8
     depth[:] = np.nan
     assert np.all(segment(rgb, depth, k, camera.origin, camera.rotation) == -1)
+
+
+@pytest.mark.parametrize('z, part', [(.3, 'arm'), (-.12, 'hand'), (-.5, 'leg'), (-.8, 'foot')])
+def test_patient_sides(z, part):
+    rgb = np.full((1, 2, 3), [193, 127, 94], np.uint8)
+    k = [2., 0., .5, 0., 1., 0.]
+    # Map the two camera rays to scene Y = -0.25 and +0.25 metres.
+    rotation = np.array([[0., 0., 1.], [1., 0., 0.], [0., 1., 0.]])
+    labels = segment(rgb, np.ones((1, 2)), k, np.array([-.8, 0., z]), rotation)
+    assert [NAMES[i] for i in labels[0]] == ['Right ' + part, 'Left ' + part]

@@ -32,6 +32,7 @@ setup(
             'maximize_rviz = probe_nav_llm.maximize_rviz:main',
             'sofa_bridge = probe_nav_llm.sofa_bridge:main',
             'language_parser_node = probe_nav_llm.language_parser_node:main',
+            'ollama_parser = probe_nav_llm.ollama_parser:main',
             'llm_language_parser_node = probe_nav_llm.llm_language_parser_node:main',
             'probe_controller_node = probe_nav_llm.probe_controller_node:main',
             'trajectory_visualizer_node = probe_nav_llm.trajectory_visualizer_node:main',

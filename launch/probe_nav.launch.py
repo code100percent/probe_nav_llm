@@ -8,7 +8,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     use_llm_parser_arg = DeclareLaunchArgument(
         'use_llm_parser',
-        default_value='false',
+        default_value='true',
         description='If true, use the LLM-backed parser instead of the rule-based one.'
     )
     use_llm_parser = LaunchConfiguration('use_llm_parser')
@@ -23,8 +23,9 @@ def generate_launch_description():
 
     llm_parser = Node(
         package='probe_nav_llm',
-        executable='llm_language_parser_node',
-        name='llm_language_parser_node',
+        executable='ollama_parser',
+        name='ollama_parser',
+        parameters=[{'model': LaunchConfiguration('model')}],
         output='screen',
         condition=IfCondition(use_llm_parser),
     )
@@ -52,6 +53,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         use_llm_parser_arg,
+        DeclareLaunchArgument('model', default_value='qwen2.5:1.5b'),
         rule_based_parser,
         llm_parser,
         controller,

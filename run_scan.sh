@@ -33,7 +33,7 @@ def feedback(msg):
         state['accepted'] = True
     elif msg.data == 'Arm trajectory complete, probe retracted.' and state['accepted']:
         state['done'] = True
-    elif 'outside' in msg.data or 'cannot reach' in msg.data or 'beyond' in msg.data:
+    elif msg.data.startswith('Ollama parse failed') or 'outside' in msg.data or 'cannot reach' in msg.data or 'beyond' in msg.data:
         state['error'] = msg.data
 
 def wait_for(condition, failure):

@@ -1,4 +1,7 @@
 from math import dist
+from pathlib import Path
+
+import yaml
 
 import numpy as np
 import pytest
@@ -53,7 +56,16 @@ def test_trained_region_sweeps(body):
 
     skin = patient(body)
     scan = Scan(skin, trained_scores())
-    for y, z in [(0, .05), (.08, .05), (.15, .03), (-.15, .03), (-.05, .08), (0, .02)]:
+    config = Path(__file__).parents[1] / 'config' / 'regions.yaml'
+    regions = yaml.safe_load(config.read_text())['regions']
+    phantom = Phantom(skin, regions)
+    q = [0, -1.4, 1.6, -1.6, -1.57, 0]
+    for name, region in regions.items():
+        if name == 'home':
+            continue
+        y, z = region['y'], region['z']
+        if name != 'abdomen':
+            assert (y, z) in phantom.inclusions
         scan.target(.1, y, z)
         points = endpoints(y, z)
         reached = []
@@ -65,4 +77,7 @@ def test_trained_region_sweeps(body):
         swept = {a//2 for a,b in zip(reached, reached[1:]) if b == (a ^ 1)}
         assert swept == {0,1,2}
         assert scan.steps[-1][0] == 'retract'
-        scan.tip = scan.steps[-1][1]
+        while scan.steps:
+            scan.tick(.025)
+            q, _, tip = solve(scan.tip, q)
+            assert dist(tip, scan.tip) < 1e-7

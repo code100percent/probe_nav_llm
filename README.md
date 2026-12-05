@@ -1,8 +1,8 @@
 # Language-Guided Ultrasound Probe Navigation
 
 A ROS 2 research prototype for turning natural-language instructions into
-simulated ultrasound-probe motion. It includes a rule-based command parser, an
-optional Google Gemini-backed parser, a lightweight ROS visualization demo,
+simulated ultrasound-probe motion. It includes a local Ollama command parser,
+an optional rule-based parser, a lightweight ROS visualization demo,
 and a SOFA simulation of a UR5 arm scanning a patient model.
 
 ![Probe navigation visualization](image.png)
@@ -19,9 +19,8 @@ There are two ways to run the project:
    ultrasound transducer. A region command plans a three-row surface scan,
    publishes joint and probe data, and generates synthetic B-mode frames.
 
-The rule-based parser works locally and needs no API key. The optional
-Gemini-backed parser interprets more flexible language but sends commands to
-the configured Google Gemini API.
+Both launches use Ollama on 127.0.0.1:11434 by default. Text commands stay
+local with the bundled configuration. No cloud API key is needed.
 
 ## Requirements
 
@@ -34,10 +33,13 @@ the configured Google Gemini API.
 - **For SOFA scans:** SOFA with the `SofaPython3` plugin enabled, and its
   `runSofa` executable available. The included scene uses Python packages
   including NumPy; the ROS package also uses NumPy and SciPy.
-- **For Gemini parsing only:** a Google API key and the
-  `google-generativeai` Python package.
+- Ollama with the local `qwen2.5:1.5b` model for command parsing.
 
 ## Install
+
+With Ollama installed, check `ollama list`. If the service is stopped, run
+`ollama serve` in another terminal. Download the model once with
+`ollama pull qwen2.5:1.5b`.
 
 From the root of a ROS 2 workspace:
 
@@ -177,7 +179,7 @@ mechanics, or robot dynamics.
 
 ## Commands and named regions
 
-The rule-based parser listens on `/scan_command` and accepts these named
+The local Ollama parser listens on `/scan_command` and accepts these named
 regions (coordinates and the relative-movement step are in meters):
 
 | Region | Recognized names |
@@ -185,7 +187,7 @@ regions (coordinates and the relative-movement step are in meters):
 | Home | `home`, `center`, `centre`, `start` |
 | Abdomen | `abdomen`, `belly`, `stomach` |
 | Liver | `liver` |
-| Right kidney | `right kidney`, `kidney` |
+| Right kidney | `right kidney` |
 | Left kidney | `left kidney` |
 | Heart | `heart`, `cardiac` |
 | Bladder | `bladder` |
@@ -197,26 +199,30 @@ doubles it. Direction words can be combined, for example “slightly left and
 up”. Region positions and the default step are configured in
 [`config/regions.yaml`](config/regions.yaml).
 
-## Optional Gemini-backed parser
+## Local command parsing
 
-Install the optional package into the Python environment used by ROS 2 and
-export a Google API key:
-
-```bash
-python3 -m pip install google-generativeai
-export GOOGLE_API_KEY="your_api_key"
-```
-
-Start the usual ROS demo with the LLM parser selected:
+Start the simulation, then use a second terminal in the workspace root.
 
 ```bash
-ros2 launch probe_nav_llm probe_nav.launch.py use_llm_parser:=true
+source /opt/ros/jazzy/setup.bash
+source install/local_setup.bash
+ros2 run probe_nav_llm send_command "please scan the left kidney"
 ```
 
-The default model is `gemini-2.0-flash`. The LLM parser produces the same
-target-pose messages as the rule-based parser; it is a text-to-action option,
-not a vision-language model and does not use the camera or B-mode images as
-input.
+Omit the quoted command for an interactive prompt. Inspect the interpretation
+with `ros2 topic echo /probe/feedback`. To use another installed local model
+with structured JSON support, pass `model:=MODEL_TAG` to either launch.
+Only one parser should subscribe to `/scan_command`. The lightweight demo
+also accepts `use_llm_parser:=false` to explicitly select the rule parser.
+
+The model selects a region, directions and movement size. The node resolves
+these against the YAML coordinates and last published target.
+A named target must match a region or recognized synonym in the command.
+Unsupported responses, invalid offsets and connection failures produce feedback and no
+pose. A valid model response can still misinterpret a command. Use this for
+simulation only. SOFA derives contact depth from the skin surface, so a
+forward/back offset cannot control indentation. The separate ScanRegion
+action accepts a structured region directly and bypasses text parsing.
 
 ## ROS topics
 
@@ -383,3 +389,15 @@ using approximate boundaries for the two supine meshes. Left and right are
 the patient's sides. Regions with fewer than 12 pixels have no callout.
 This assumes the fixed patient placement and material used by this simulator.
 It cannot identify internal organs or interpret real patient images.
+
+### Fixed phantom scan windows
+
+White patches in the perception window show visible parts of the configured
+30 × 20 mm scan footprints. Colored labels describe broader surface regions.
+Camera motion changes the projection only. The probe follows the selected
+mesh's surface at each sweep point. The two meshes contain no internal
+anatomy. Organ names identify approximate simulation targets, and the B-mode
+image uses a synthetic inclusion under each organ window. Abdomen is a
+general surface scan. For measured registration, replace the y and z values
+in `config/regions.yaml` with calibrated torso_link coordinates, rebuild the
+package and restart the simulation.
